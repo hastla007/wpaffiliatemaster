@@ -51,7 +51,7 @@
 .wpac-copy-btn[hidden]{display:none!important}
 .wpac-copy-btn{border:1px solid var(--wpac-accent,#0b6e99);background:transparent;color:inherit;border-radius:4px;padding:.4em .8em;cursor:pointer}
 .wpac-hero{border:1px solid var(--wpac-border);border-left:4px solid var(--wpac-accent);border-radius:6px;padding:1em 1.25em;margin:0 0 1.25em}
-.wpac-hero h3{margin-top:0}
+.wpac-hero h2{margin-top:0}
 .wpac-steps{list-style:none;padding:0;margin:.5em 0 0}
 .wpac-steps li{margin:.3em 0}
 .wpac-steps .done::before{content:'✔ ';color:#2e7d32}

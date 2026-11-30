@@ -32,7 +32,7 @@ check(
 	'F2 links tab: "Request your own code" form with label, help text, pattern and length, nonce, no errors',
 	array( true, true, true, true, true, array(), '' ),
 	array(
-		false !== strpos( $f2r[0], '<h3 id="wpac-code-request-title">Request your own code</h3>' ),
+		false !== strpos( $f2r[0], '<h2 id="wpac-code-request-title">Request your own code</h2>' ),
 		false !== strpos( $f2r[0], '<label for="wpac_code_wish">Desired code</label>' ),
 		false !== strpos( $f2r[0], 'maxlength="20"' ) && false !== strpos( $f2r[0], 'aria-describedby="wpac_code_wish_help"' ),
 		false !== strpos( $f2r[0], 'name="wpac_portal_action" value="code_request"' ),

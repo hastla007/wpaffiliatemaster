@@ -71,7 +71,7 @@ $fi_src = (string) file_get_contents( WPAC_DIR . 'src/Plugin.php' );
 check( 'P3-08 the filters are registered at boot', array( true, true ), array( false !== strpos( $fi_src, "'load_textdomain_mofile', array( \\WPAffiliateCaptain\\Core\\Locale::class, 'mofile' )" ), false !== strpos( $fi_src, "'load_script_translation_file', array( \\WPAffiliateCaptain\\Core\\Locale::class, 'script_file' )" ) ) );
 // The formal German file really is the "Sie" translation.
 $fi_po = (string) file_get_contents( $fi_lang . 'affiliate-captain-de_DE_formal.po' );
-check( 'P3-08 de_DE_formal is the formal translation (Sie)', array( true, false ), array( false !== strpos( $fi_po, 'Zahlen Sie Ihre Partner' ), false !== strpos( $fi_po, 'Zahle deine Partner' ) ) );
+check( 'P3-08 de_DE_formal is the formal translation (Sie)', array( true, false ), array( false !== strpos( $fi_po, 'Bitte geben Sie einen Betrag ein' ), false !== strpos( $fi_po, 'Bitte gib einen Betrag ein' ) ) );
 
 /* ---------- P3-09: Liechtenstein keeps its operator country with the CH profile ---------- */
 $fi_set( array( 'operator_country' => 'LI', 'currency' => 'EUR', 'vat_rate' => '19' ) );

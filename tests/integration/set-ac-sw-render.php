@@ -119,7 +119,7 @@ check(
 		false !== strpos( $swr_p_noqr[0], $swr_short ),
 		false !== strpos( $swr_p_nolanding[0], '<div class="wpac-qr">' ),
 		false !== strpos( $swr_p_nolanding[0], $swr_short ),
-		false !== strpos( $swr_p_nolanding[0], '<h3>QR code</h3>' ),
+		false !== strpos( $swr_p_nolanding[0], '<h2>QR code</h2>' ),
 		false !== strpos( $swr_p_none[0], '<div class="wpac-qr">' ),
 		false !== strpos( $swr_p_none[0], $swr_short ),
 		$swr_p_none[1],

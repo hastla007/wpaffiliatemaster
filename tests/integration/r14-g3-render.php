@@ -54,7 +54,7 @@ check(
 	array( true, true ),
 	array(
 		(bool) preg_match( '/data-wpac-copy="wpac-target-5-1" aria-label="Copy your partner link to [^"]+"/', $r14g3r[0] ),
-		false !== strpos( $r14g3r[0], '<div class="wpac-portal wpac-targets"><h3>Recommended target pages</h3><p class="wpac-sr wpac-live" aria-live="polite"></p>' ),
+		false !== strpos( $r14g3r[0], '<div class="wpac-portal wpac-targets"><h2>Recommended target pages</h2><p class="wpac-sr wpac-live" aria-live="polite"></p>' ),
 	)
 );
 $_GET   = array( 'wpac_tab' => 'links', 'target' => '/kurse/', 'sub' => 'a1' );
