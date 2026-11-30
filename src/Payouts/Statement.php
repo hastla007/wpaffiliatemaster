@@ -922,7 +922,38 @@ final class Statement {
 			$pdf->text( 50, $y, $line, 8 );
 			$y += 11;
 		}
-		return $pdf->output();
+		return self::finish_pdf( $pdf, $p, $op, $storno ? 'cancellation' : 'credit_note' );
+	}
+
+	/**
+	 * Output a document; a document issued with ZUGFeRD / Factur-X (SET-AC-32) embeds its
+	 * electronic invoice and becomes PDF/A-3b. If that is not possible (CMYK logo, font missing)
+	 * the document stays an ordinary PDF and the XML a separate file – logged.
+	 *
+	 * @param Pdf    $pdf      Laid-out document.
+	 * @param object $row      Payout or correction.
+	 * @param array  $op       Operator snapshot of the document.
+	 * @param string $document credit_note|cancellation|correction.
+	 * @return string
+	 */
+	public static function finish_pdf( Pdf $pdf, $row, array $op, $document ) {
+		$invoice = EInvoice::embedded( $row, $op, $document );
+		if ( null === $invoice ) {
+			return $pdf->output();
+		}
+		$pdf->embed_invoice( $invoice['xml'], $invoice['file'], $invoice['level'] );
+		$bytes = $pdf->output();
+		if ( '' !== $pdf->pdfa_skipped() ) {
+			\WPAffiliateCaptain\Core\Log::warning(
+				'Document issued without embedded e-invoice (ZUGFeRD / Factur-X)',
+				array(
+					'document' => (string) $document,
+					'id'       => isset( $row->id ) ? (int) $row->id : 0,
+					'reason'   => $pdf->pdfa_skipped(),
+				)
+			);
+		}
+		return $bytes;
 	}
 
 	/**

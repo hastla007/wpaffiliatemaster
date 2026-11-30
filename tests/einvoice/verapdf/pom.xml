@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- veraPDF (PDF/A validator of the PDF Association) at a pinned version, for
+     tests/einvoice/validate-pdfa.sh. Maven checks every artifact against the checksums of Maven
+     Central. Updating: change verapdf.version. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>wpac.tests</groupId>
+  <artifactId>verapdf-runner</artifactId>
+  <version>1</version>
+  <packaging>pom</packaging>
+  <properties>
+    <verapdf.version>1.28.2</verapdf.version>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>org.verapdf.apps</groupId>
+      <artifactId>greenfield-apps</artifactId>
+      <version>${verapdf.version}</version>
+    </dependency>
+  </dependencies>
+</project>

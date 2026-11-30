@@ -943,5 +943,110 @@ check(
 	)
 );
 
+/* SET-AC-32: ZUGFeRD / Factur-X – PDF/A-3b with the e-invoice embedded ------------------ */
+$fx32_doc = static function ( $invoice = null ) {
+	$pdf = new Pdf( array( 'title' => 'Gutschrift Łukasz', 'author' => 'Shop', 'created' => 1764000000 ) );
+	$pdf->text( 50, 50, 'Größe (1) \\ 12,00 € Łódź', 12, true );
+	$pdf->set_footer( 'Fußzeile' );
+	$pdf->add_page();
+	$pdf->text( 50, 50, 'Seite 2' );
+	if ( $invoice ) {
+		$pdf->embed_invoice( $invoice, 'factur-x.xml', 'EN 16931' );
+	}
+	return array( $pdf, $pdf->output() );
+};
+$fx32_xml          = '<?xml version="1.0" encoding="UTF-8"?><rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"><x>Müller &amp; Söhne</x></rsm:CrossIndustryInvoice>';
+list( , $fx32_plain )        = $fx32_doc();
+list( $fx32_pdf, $fx32_out ) = $fx32_doc( $fx32_xml );
+// Ordinary documents are unchanged byte for byte (stored hashes of issued credit notes must still match).
+check( 'SET-AC-32 ordinary PDF unchanged', 'a7ab61828d9fafe9398b299688f9447880cdb74af1b87c1bb35ffd2d1e5e503b', hash( 'sha256', $fx32_plain ) );
+check( 'SET-AC-32 PDF/A is deterministic', hash( 'sha256', $fx32_out ), hash( 'sha256', $fx32_doc( $fx32_xml )[1] ) );
+// Embedded file: decompress the stream after /Type /EmbeddedFile and compare.
+preg_match( '#/Type /EmbeddedFile .*?/Length (\d+) >>\nstream\n#s', $fx32_out, $fx32_m, PREG_OFFSET_CAPTURE );
+$fx32_embedded = $fx32_m ? gzuncompress( substr( $fx32_out, $fx32_m[0][1] + strlen( $fx32_m[0][0] ), (int) $fx32_m[1][0] ) ) : '';
+preg_match( '#<\?xpacket begin=.*?<\?xpacket end="w"\?>#s', $fx32_out, $fx32_xmp );
+$fx32_xmp = $fx32_xmp ? $fx32_xmp[0] : '';
+preg_match_all( '#(\d+) 0 obj\n#', $fx32_out, $fx32_objs, PREG_OFFSET_CAPTURE );
+preg_match( '#xref\n0 (\d+)\n0000000000 65535 f \n((?:\d{10} 00000 n \n)+)#', $fx32_out, $fx32_xref );
+$fx32_offsets_ok = (bool) $fx32_xref;
+foreach ( $fx32_xref ? explode( "\n", trim( $fx32_xref[2] ) ) : array() as $i => $row ) {
+	$fx32_offsets_ok = $fx32_offsets_ok && 0 === strpos( substr( $fx32_out, (int) substr( $row, 0, 10 ) ), ( $i + 1 ) . ' 0 obj' );
+}
+check(
+	'SET-AC-32 PDF/A-3b structure: header, catalog, output intent, associated file, XMP, trailer ID, xref',
+	array( '%PDF-1.7', '', true, true, true, true, true, true, true, true, true, true, true, true ),
+	array(
+		substr( $fx32_out, 0, 8 ),
+		$fx32_pdf->pdfa_skipped(),
+		$fx32_xml === $fx32_embedded,
+		1 === preg_match( '#/Type /Catalog /Pages 2 0 R /Metadata \d+ 0 R /OutputIntents \[<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier \(sRGB IEC61966-2\.1\) /Info \(sRGB IEC61966-2\.1\) /DestOutputProfile \d+ 0 R >>\] /Names << /EmbeddedFiles << /Names \[\(factur-x\.xml\) (\d+) 0 R\] >> >> /AF \[\1 0 R\]#', $fx32_out ),
+		false !== strpos( $fx32_out, '/Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /EF << /F ' ) && false !== strpos( $fx32_out, '/AFRelationship /Alternative' ),
+		false !== strpos( $fx32_out, '/Subtype /text#2Fxml' ) && false !== strpos( $fx32_out, '/Size ' . strlen( $fx32_xml ) . ' /CheckSum <' . md5( $fx32_xml ) . '>' ),
+		false !== strpos( $fx32_xmp, '<pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>' ) && false !== strpos( $fx32_xmp, '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>' ) && false !== strpos( $fx32_xmp, '<fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>' ),
+		// Document information equals the XMP (title, author, subject with the original spelling, dates).
+		false !== strpos( $fx32_xmp, '<rdf:li xml:lang="x-default">Gutschrift Łukasz</rdf:li>' ) && false !== strpos( $fx32_xmp, 'Original spelling: Größe (1) \\ 12,00 € Łódź' ) && false !== strpos( $fx32_xmp, '<xmp:CreateDate>2025-11-24T16:00:00+00:00</xmp:CreateDate>' ),
+		false !== strpos( $fx32_out, "/CreationDate (D:20251124160000+00'00') /ModDate (D:20251124160000+00'00')" ),
+		false === strpos( $fx32_xmp, 'Filter' ) && 1 === preg_match( '#/Type /Metadata /Subtype /XML /Length \d+ >>#', $fx32_out ),
+		1 === preg_match( '#/Root 1 0 R /Info 5 0 R /ID \[<[0-9a-f]{32}> <[0-9a-f]{32}>\] >>#', $fx32_out ),
+		// Every stream ends with an end-of-line before "endstream" that /Length does not count.
+		0 === preg_match( '#[^\n]endstream#', $fx32_out ),
+		$fx32_offsets_ok,
+		(int) $fx32_xref[1] === count( $fx32_objs[0] ) + 1,
+	)
+);
+// Fonts: embedded TrueType with the widths of the font program (Helvetica metrics of Liberation Sans).
+$fx32_reg  = WPAffiliateCaptain\Payouts\PdfFont::load( false );
+$fx32_bold = WPAffiliateCaptain\Payouts\PdfFont::load( true );
+check(
+	'SET-AC-32 embedded fonts (Captain Sans, Windows-1252 widths from hmtx)',
+	array( 'CaptainSans-Regular', 224, 278, 667, 556, 556, 722, 32, 262176, true, true, true ),
+	array(
+		$fx32_reg['name'],
+		count( $fx32_reg['widths'] ),
+		$fx32_reg['widths'][32],
+		$fx32_reg['widths'][65],
+		$fx32_reg['widths'][0x80], // €
+		$fx32_reg['widths'][0xE4], // ä
+		$fx32_bold['widths'][65],
+		$fx32_reg['flags'],
+		$fx32_bold['flags'],
+		1 === preg_match( '#/Type /Font /Subtype /TrueType /BaseFont /CaptainSans-Regular /FirstChar 32 /LastChar 255 /Widths \[278 #', $fx32_out ),
+		false !== strpos( $fx32_out, '/FontFile2 ' ) && false !== strpos( $fx32_out, '/Length1 ' . strlen( $fx32_reg['data'] ) ),
+		null === WPAffiliateCaptain\Payouts\PdfFont::parse( 'not a font' ),
+	)
+);
+// The font files: renamed subset (OFL Reserved Font Names "Liberation"/"Arimo" not used as name), licence shipped.
+$fx32_font = (string) file_get_contents( WPAffiliateCaptain\Payouts\PdfFont::file( false ) );
+check(
+	'SET-AC-32 font files and OFL text shipped, not excluded from the release',
+	array( true, true, true, false ),
+	array(
+		false !== strpos( $fx32_font, mb_convert_encoding( 'CaptainSans-Regular', 'UTF-16BE', 'UTF-8' ) ),
+		is_readable( dirname( __DIR__ ) . '/assets/fonts/OFL.txt' ) && false !== strpos( (string) file_get_contents( dirname( __DIR__ ) . '/assets/fonts/OFL.txt' ), 'Reserved Font Name Liberation' ),
+		is_readable( WPAffiliateCaptain\Payouts\PdfFont::file( true ) ),
+		(bool) preg_match( '#^/?assets#m', (string) file_get_contents( dirname( __DIR__ ) . '/.distignore' ) ),
+	)
+);
+// sRGB output intent profile: a valid ICC v2 display profile.
+$fx32_icc = WPAffiliateCaptain\Payouts\PdfA::srgb_profile();
+$fx32_tags = array();
+for ( $i = 0, $n = unpack( 'N', substr( $fx32_icc, 128, 4 ) )[1]; $i < $n; $i++ ) {
+	$rec                         = unpack( 'a4sig/Noff/Nlen', substr( $fx32_icc, 132 + 12 * $i, 12 ) );
+	$fx32_tags[ $rec['sig'] ] = $rec['off'] + $rec['len'] <= strlen( $fx32_icc ) ? substr( $fx32_icc, $rec['off'], 4 ) : 'OUT';
+}
+check(
+	'SET-AC-32 sRGB ICC profile',
+	array( strlen( $fx32_icc ), 'acsp', 'mntrRGB XYZ ', 0x02100000, array( 'desc' => 'desc', 'cprt' => 'text', 'wtpt' => 'XYZ ', 'rXYZ' => 'XYZ ', 'gXYZ' => 'XYZ ', 'bXYZ' => 'XYZ ', 'rTRC' => 'curv', 'gTRC' => 'curv', 'bTRC' => 'curv' ) ),
+	array( unpack( 'N', substr( $fx32_icc, 0, 4 ) )[1], substr( $fx32_icc, 36, 4 ), substr( $fx32_icc, 12, 12 ), unpack( 'N', substr( $fx32_icc, 8, 4 ) )[1], $fx32_tags )
+);
+// A CMYK picture (logo) cannot be PDF/A with the sRGB output intent: ordinary PDF, reason given.
+$fx32_cmyk = new Pdf( array( 'title' => 'T', 'created' => 0 ) );
+$fx32_jpeg = "\xFF\xD8" . "\xFF\xC0\x00\x11\x08\x00\x01\x00\x01\x04\x01\x11\x00\x02\x11\x00\x03\x11\x00\x04\x11\x00" . "\xFF\xDA";
+$fx32_img  = Pdf::image_info( $fx32_jpeg );
+$fx32_cmyk->image( $fx32_img, 50, 50, 10, 10 );
+$fx32_cmyk->embed_invoice( $fx32_xml );
+$fx32_cmyk_out = $fx32_cmyk->output();
+check( 'SET-AC-32 CMYK image: no PDF/A, reason cmyk_image', array( 'DeviceCMYK', 'cmyk_image', '%PDF-1.4', false ), array( $fx32_img['cs'], $fx32_cmyk->pdfa_skipped(), substr( $fx32_cmyk_out, 0, 8 ), strpos( $fx32_cmyk_out, '/EmbeddedFile' ) ) );
+
 echo "\n{$GLOBALS['wpac_count']} checks, {$GLOBALS['wpac_failures']} failures\n";
 exit( $GLOBALS['wpac_failures'] ? 1 : 0 );

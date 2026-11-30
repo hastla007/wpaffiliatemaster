@@ -5338,6 +5338,14 @@ msgstr ""
 msgid "Every credit note, correction credit note and cancellation can also be downloaded as an electronic invoice (UN/CEFACT CII XML, EN 16931; XRechnung profile when all its data are known) next to the PDF, in the partner area and here. From 2027/2028 domestic VAT-registered partners need it: the XML is then the invoice, the PDF a visual copy."
 msgstr ""
 
+#: src/Admin/Pages/SettingsPage.php
+msgid "Separate XML file only (the PDF stays an ordinary PDF)"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php
+msgid "ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file"
+msgstr ""
+
 #: src/Admin/Pages/SettingsPage.php src/Privacy/Privacy.php
 msgid "VAT ID check (VIES)"
 msgstr ""
@@ -9321,6 +9329,14 @@ msgstr ""
 
 #: src/Core/SettingsSchema.php
 msgid "Whether the electronic invoice (XML) is attached to the credit note e-mail."
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "E-invoice in the PDF (ZUGFeRD / Factur-X)"
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "ZUGFeRD / Factur-X: credit notes, cancellations and correction credit notes are issued as PDF/A-3 with the electronic invoice (XML) embedded; the XML stays available as a separate file. Applies to documents issued from now on (frozen with each document)."
 msgstr ""
 
 #: src/Core/SettingsSchema.php

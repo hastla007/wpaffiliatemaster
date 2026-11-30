@@ -1147,6 +1147,15 @@ final class SettingsPage {
 			),
 			__( 'Every credit note, correction credit note and cancellation can also be downloaded as an electronic invoice (UN/CEFACT CII XML, EN 16931; XRechnung profile when all its data are known) next to the PDF, in the partner area and here. From 2027/2028 domestic VAT-registered partners need it: the XML is then the invoice, the PDF a visual copy.', 'affiliate-captain' )
 		);
+		self::select(
+			'einvoice_pdf',
+			null,
+			$s,
+			array(
+				'separate' => __( 'Separate XML file only (the PDF stays an ordinary PDF)', 'affiliate-captain' ),
+				'facturx'  => __( 'ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file', 'affiliate-captain' ),
+			)
+		);
 		self::text( 'einvoice_buyer_reference', null, $s );
 		self::end();
 

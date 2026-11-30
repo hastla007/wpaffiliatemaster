@@ -1564,6 +1564,7 @@ require __DIR__ . '/r14-g3.php'; // Round 14, fix agent g3 (before r8-render).
 require __DIR__ . '/r14-g2.php'; // Round 14, fix agent g2 (before r8-render: no template stubs needed).
 require __DIR__ . '/r14-g5.php'; // Round 14, fix agent g5 (before r8-render).
 require __DIR__ . '/r14-g6.php'; // Round 14, fix agent g6: e-invoice (before r8-render).
+require __DIR__ . '/set-ac-fx32.php'; // SET-AC-32: ZUGFeRD / Factur-X (PDF/A-3 with the e-invoice embedded).
 require __DIR__ . '/r14-g1.php'; // Round 14, fix agent g1 (before r8-render: no template stubs needed).
 require __DIR__ . '/r14-g7.php'; // Round 14, fix agent g7: performance and caching (before r8-render).
 require __DIR__ . '/r14-g8.php'; // Round 14, fix agent g8: daily visit aggregate (before r8-render).

@@ -200,6 +200,7 @@ jobs:
   # "EN16931 (CII)": CII D16B schema + EN 16931 CII schematron) and XRechnung 3.0 (scenario
   # "EN16931 XRechnung (CII)": additionally the XRechnung CII schematron). Any error-level
   # finding, a rejected document or an unexpected scenario fails the job.
+  # The ZUGFeRD / Factur-X samples (PDF/A-3b with the XML embedded) are checked with veraPDF.
   einvoice:
     name: E-invoice (KoSIT validator)
     runs-on: ubuntu-latest
@@ -232,6 +233,11 @@ jobs:
         run: php tests/einvoice/generate.php "$RUNNER_TEMP/einvoice/samples"
       - name: Validate with the KoSIT validator
         run: tests/einvoice/validate.sh "$RUNNER_TEMP/einvoice/samples" "$RUNNER_TEMP/einvoice/work"
+      # ZUGFeRD / Factur-X (SET-AC-32): the sample credit notes with the embedded XML must be valid
+      # PDF/A-3b (veraPDF at the version pinned in tests/einvoice/verapdf/pom.xml).
+      - name: Validate ZUGFeRD / Factur-X PDFs (veraPDF, PDF/A-3b)
+        if: always()
+        run: tests/einvoice/validate-pdfa.sh "$RUNNER_TEMP/einvoice/samples" "$RUNNER_TEMP/einvoice/work"
       - name: Copy samples and reports
         if: always()
         run: |

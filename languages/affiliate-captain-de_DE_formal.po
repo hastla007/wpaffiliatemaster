@@ -4059,6 +4059,12 @@ msgstr "Nie (nur Download)"
 msgid "Every credit note, correction credit note and cancellation can also be downloaded as an electronic invoice (UN/CEFACT CII XML, EN 16931; XRechnung profile when all its data are known) next to the PDF, in the partner area and here. From 2027/2028 domestic VAT-registered partners need it: the XML is then the invoice, the PDF a visual copy."
 msgstr "Jede Gutschrift, Korrekturgutschrift und jedes Storno lässt sich neben dem PDF auch als E-Rechnung herunterladen (UN/CEFACT-CII-XML nach EN 16931; XRechnung-Profil, wenn alle dafür nötigen Angaben vorliegen), im Partnerbereich und hier. Ab 2027/2028 brauchen inländische regelbesteuerte Partner sie: Das XML ist dann die Rechnung, das PDF eine Sichtkopie."
 
+msgid "Separate XML file only (the PDF stays an ordinary PDF)"
+msgstr "Nur getrennte XML-Datei (das PDF bleibt ein gewöhnliches PDF)"
+
+msgid "ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file"
+msgstr "ZUGFeRD / Factur-X: XML im PDF eingebettet (PDF/A-3), zusätzlich die getrennte XML-Datei"
+
 msgid "VAT ID check (VIES)"
 msgstr "Prüfung der USt-IdNr. (VIES)"
 
@@ -6749,6 +6755,12 @@ msgstr "E-Rechnung (XML) mit der Gutschrift-E-Mail senden"
 
 msgid "Whether the electronic invoice (XML) is attached to the credit note e-mail."
 msgstr "Ob die E-Rechnung (XML) an die Gutschrift-E-Mail angehängt wird."
+
+msgid "E-invoice in the PDF (ZUGFeRD / Factur-X)"
+msgstr "E-Rechnung im PDF (ZUGFeRD / Factur-X)"
+
+msgid "ZUGFeRD / Factur-X: credit notes, cancellations and correction credit notes are issued as PDF/A-3 with the electronic invoice (XML) embedded; the XML stays available as a separate file. Applies to documents issued from now on (frozen with each document)."
+msgstr "ZUGFeRD / Factur-X: Gutschriften, Stornos und Korrekturgutschriften werden als PDF/A-3 mit eingebetteter E-Rechnung (XML) ausgestellt; die XML bleibt als eigene Datei verfügbar. Gilt für Belege, die ab jetzt ausgestellt werden (wird mit jedem Beleg eingefroren)."
 
 msgid "Buyer reference on e-invoices (e.g. Leitweg-ID)"
 msgstr "Käuferreferenz auf E-Rechnungen (z. B. Leitweg-ID)"

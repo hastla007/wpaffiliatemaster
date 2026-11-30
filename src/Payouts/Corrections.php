@@ -759,7 +759,7 @@ final class Corrections {
 			$pdf->text( 50, $y, $line, 8 );
 			$y += 11;
 		}
-		return $pdf->output();
+		return Statement::finish_pdf( $pdf, $c, $op, 'correction' );
 	}
 
 	/**

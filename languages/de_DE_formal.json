@@ -1119,6 +1119,7 @@
  "Draft saved. Approve it to make it visible to partners.": "Entwurf gespeichert. Geben Sie ihn frei, damit Partner ihn sehen.",
  "Duplicate: built again from the stored data because the original file was not available on this server.": "Duplikat: aus den gespeicherten Daten neu erstellt, weil die Originaldatei auf diesem Server nicht verfügbar war.",
  "E-invoice (XML)": "E-Rechnung (XML)",
+ "E-invoice in the PDF (ZUGFeRD / Factur-X)": "E-Rechnung im PDF (ZUGFeRD / Factur-X)",
  "E-mail": "E-Mail",
  "E-mail address changed": "E-Mail-Adresse geändert",
  "E-mail for notifications": "E-Mail für Benachrichtigungen",
@@ -2587,6 +2588,7 @@
  "Sent": "Gesendet",
  "Sent on the first days of the month for the previous month.": "Wird in den ersten Tagen des Monats für den Vormonat versendet.",
  "Sent to the notification e-mail at most once per hour with the number of commissions waiting (e.g. self-referrals or orders flagged by the fraud check). Flagged commissions are never approved automatically.": "Wird höchstens einmal pro Stunde an die Benachrichtigungs-E-Mail gesendet, mit der Zahl der wartenden Provisionen (z. B. Eigenempfehlungen oder von der Betrugsprüfung markierte Bestellungen). Markierte Provisionen werden nie automatisch freigegeben.",
+ "Separate XML file only (the PDF stays an ordinary PDF)": "Nur getrennte XML-Datei (das PDF bleibt ein gewöhnliches PDF)",
  "Service": "Leistung",
  "Service period until": "Leistungszeitraum bis",
  "Set automatically when the exchange rates change; shown wherever converted amounts are shown. Rates are not fetched automatically – update them yourself.": "Wird beim Ändern der Wechselkurse automatisch gesetzt und überall angezeigt, wo umgerechnete Beträge stehen. Kurse werden nicht automatisch abgerufen – pflegen Sie sie selbst.",
@@ -3433,6 +3435,8 @@
  "Your tax number (if no VAT ID)": "Ihre Steuernummer (falls keine USt-IdNr.)",
  "Your tax number; printed on credit notes when you have no VAT ID.": "Ihre Steuernummer; steht auf Gutschriften, wenn Sie keine USt-IdNr. haben.",
  "Your user account has no valid e-mail address.": "Ihr Benutzerkonto hat keine gültige E-Mail-Adresse.",
+ "ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file": "ZUGFeRD / Factur-X: XML im PDF eingebettet (PDF/A-3), zusätzlich die getrennte XML-Datei",
+ "ZUGFeRD / Factur-X: credit notes, cancellations and correction credit notes are issued as PDF/A-3 with the electronic invoice (XML) embedded; the XML stays available as a separate file. Applies to documents issued from now on (frozen with each document).": "ZUGFeRD / Factur-X: Gutschriften, Stornos und Korrekturgutschriften werden als PDF/A-3 mit eingebetteter E-Rechnung (XML) ausgestellt; die XML bleibt als eigene Datei verfügbar. Gilt für Belege, die ab jetzt ausgestellt werden (wird mit jedem Beleg eingefroren).",
  "[%1$s] %2$d commission needs review": [
   "[%1$s] %2$d Provision benötigt Prüfung",
   "[%1$s] %2$d Provisionen benötigen Prüfung"
