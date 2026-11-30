@@ -1639,6 +1639,7 @@ require __DIR__ . '/set-ac-fsec-render.php'; // After the render files: P4-05 pr
 require __DIR__ . '/r24-fpay-render.php'; // After the render files: P2-14 withholding in the partner area (agent fpay).
 require __DIR__ . '/r24-fux-render.php'; // After the render files: final review P5-08 … P5-14 (rule and partner forms, payout details, add-on notes, tables).
 require __DIR__ . '/set-ac-fset-render.php'; // After the render files: R24 fset preview notices, texts per language, log level.
+require __DIR__ . '/set-ac-np-render.php'; // After the render files: NP-1 … NP-3, findings of the Pro check (30.11.2026).
 check( 'ZF accounts consistent', array(), WPAffiliateCaptain\Commissions\Balance::verify_all() );
 $GLOBALS['wpac_test_deprecations_reported'] = true;
 check( 'R14-A4 no deprecations from the plugin\'s code during the run', array(), array_values( array_unique( $GLOBALS['wpac_test_deprecations'] ) ) );

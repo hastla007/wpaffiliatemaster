@@ -25,12 +25,8 @@ final class AddonHints {
 	public static function notes() {
 		$link  = (string) apply_filters( 'wpac_addon_hint_url', '' );
 		$notes = array(
-			array(
-				'id'    => 'payout_method_paypal',
-				'tab'   => 'payouts',
-				'title' => __( 'PayPal payouts', 'affiliate-captain' ),
-				'text'  => __( 'Pay partners automatically with PayPal Payouts. Available with Affiliate Captain Pro.', 'affiliate-captain' ),
-			),
+			// PayPal payouts (affiliate.automated_payouts) are held back in captain-pro (owner decision
+			// 30.11.2026: not sold before the PayPal sandbox test and the tax question): no note.
 			array(
 				'id'    => 'portal_design',
 				'tab'   => 'promotion',

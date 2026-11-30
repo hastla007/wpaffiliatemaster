@@ -375,7 +375,7 @@ final class Editor {
 			}
 		}
 		// Own live region: success or failure of the copy buttons is announced here too (R14-U8).
-		$out = '<div class="wpac-portal wpac-targets"><h3>' . esc_html__( 'Recommended target pages', 'affiliate-captain' ) . '</h3>' . ( $code ? '<p class="wpac-sr wpac-live" aria-live="polite"></p>' : '' ) . '<ul>';
+		$out = '<div class="wpac-portal wpac-targets"><h2>' . esc_html__( 'Recommended target pages', 'affiliate-captain' ) . '</h2>' . ( $code ? '<p class="wpac-sr wpac-live" aria-live="polite"></p>' : '' ) . '<ul>';
 		$i   = 0;
 		foreach ( $targets as $p ) {
 			$url  = get_permalink( $p );

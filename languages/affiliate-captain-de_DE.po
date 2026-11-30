@@ -11,12 +11,6 @@ msgstr ""
 msgid "Affiliate Captain requires WooCommerce %s or newer. Orders of the shop are not tracked until WooCommerce is updated."
 msgstr "Affiliate Captain benötigt WooCommerce %s oder neuer. Bestellungen des Shops werden erst nach dem Update von WooCommerce erfasst."
 
-msgid "PayPal payouts"
-msgstr "PayPal-Auszahlungen"
-
-msgid "Pay partners automatically with PayPal Payouts. Available with Affiliate Captain Pro."
-msgstr "Zahle deine Partner automatisch über PayPal aus. Verfügbar mit Affiliate Captain Pro."
-
 msgid "Partner area design"
 msgstr "Gestaltung des Partnerbereichs"
 

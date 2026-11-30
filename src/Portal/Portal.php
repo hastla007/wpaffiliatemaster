@@ -232,7 +232,8 @@ final class Portal {
 		foreach ( $list as $r ) {
 			// Like the table and the REST API: the internal reason of corrections, write-offs and
 			// refunds (e.g. the shop's refund reason) is shown only as the kind label.
-			$product = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? (string) $r->description : self::kind_label( $r->kind );
+			$own     = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? '' : \WPAffiliateCaptain\Commissions\Ledger::partner_entry_label( $r );
+			$product = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? (string) $r->description : ( '' !== $own ? $own : self::kind_label( $r->kind ) );
 			$rows[]  = array( self::day( $r->created_at ), 'wpac' === $r->source ? '' : (string) $r->source_order_id, $r->kind, $product, Money::to_decimal( (int) $r->base_minor, $r->currency ), $r->rate_type . ':' . $r->rate, Money::to_decimal( (int) $r->amount_minor, $r->currency ), $r->currency, $r->status, 'pending' === $r->status && $r->hold_until ? self::day( $r->hold_until ) : '' );
 		}
 		return array( array( 'date', 'order', 'kind', 'product', 'base', 'rate', 'amount', 'currency', 'status', 'available_from' ), $rows );
@@ -1334,7 +1335,7 @@ final class Portal {
 			array( Tracker::has_visits( (int) $aff->id ), __( 'First visitor via your link', 'affiliate-captain' ), Features::enabled( 'creatives' ) ? 'promotion' : 'links' ),
 			array( $summary['sales'] > 0 || array_filter( self::sum_statuses( $totals, array( 'pending', 'review', 'approved', 'paid' ) ) ), __( 'First sale', 'affiliate-captain' ), 'links' ),
 		);
-		echo '<section class="wpac-hero" aria-labelledby="wpac-hero-title"><h3 id="wpac-hero-title">' . esc_html__( 'Share your partner link', 'affiliate-captain' ) . '</h3>';
+		echo '<section class="wpac-hero" aria-labelledby="wpac-hero-title"><h2 id="wpac-hero-title">' . esc_html__( 'Share your partner link', 'affiliate-captain' ) . '</h2>';
 		if ( $code ) {
 			echo self::copy_field( add_query_arg( (string) Settings::get( 'referral_param' ), $code, home_url( '/' ) ), __( 'Your partner link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo self::link_snippet( add_query_arg( (string) Settings::get( 'referral_param' ), $code, home_url( '/' ) ), __( 'Your partner link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -1369,7 +1370,7 @@ final class Portal {
 		}
 		echo '<p><a href="' . esc_url( self::tab_url( 'statistics' ) ) . '">' . esc_html__( 'Detailed statistics by period, month and campaign', 'affiliate-captain' ) . '</a></p>';
 
-		echo '<h3>' . esc_html__( 'Your conditions', 'affiliate-captain' ) . '</h3><dl class="wpac-conditions">';
+		echo '<h2>' . esc_html__( 'Your conditions', 'affiliate-captain' ) . '</h2><dl class="wpac-conditions">';
 		foreach ( self::conditions( $aff ) as $label => $text ) {
 			echo '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $text ) . '</dd>';
 		}
@@ -1407,7 +1408,7 @@ final class Portal {
 			? sprintf( _n( 'This month so far: %s order', 'This month so far: %s orders', (int) $prog['measure'], 'affiliate-captain' ), $show( $prog['measure'] ) )
 			/* translators: %s: amount */
 			: sprintf( __( 'This month so far: %s net sales', 'affiliate-captain' ), $show( $prog['measure'] ) );
-		$out = '<section class="wpac-tier" aria-labelledby="wpac-tier-title"><h3 id="wpac-tier-title">' . esc_html__( 'Your monthly bonus', 'affiliate-captain' ) . '</h3>';
+		$out = '<section class="wpac-tier" aria-labelledby="wpac-tier-title"><h2 id="wpac-tier-title">' . esc_html__( 'Your monthly bonus', 'affiliate-captain' ) . '</h2>';
 		if ( $prog['next'] ) {
 			$missing = (int) $prog['next']['threshold'] - (int) $prog['measure'];
 			$rate    = '+' . \WPAffiliateCaptain\Core\Locale::percent( $prog['next']['rate'] );
@@ -1495,7 +1496,7 @@ final class Portal {
 		foreach ( $months as $m ) {
 			$max = max( $max, isset( $m['earned'][ $chart ] ) ? (int) $m['earned'][ $chart ] : 0 );
 		}
-		echo '<h3>' . esc_html__( 'Earnings per month', 'affiliate-captain' ) . '</h3>';
+		echo '<h2>' . esc_html__( 'Earnings per month', 'affiliate-captain' ) . '</h2>';
 		if ( $max > 0 ) {
 			echo '<div class="wpac-chart" aria-hidden="true">';
 			foreach ( $months as $ym => $m ) {
@@ -1518,7 +1519,7 @@ final class Portal {
 		}
 		echo '</tbody></table>';
 
-		echo '<h3>' . esc_html__( 'By campaign and sub-ID', 'affiliate-captain' ) . '</h3>';
+		echo '<h2>' . esc_html__( 'By campaign and sub-ID', 'affiliate-captain' ) . '</h2>';
 		// 25 rows per page, cached per page (R14-D9).
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$page   = isset( $_GET['wpac_page'] ) ? max( 1, (int) $_GET['wpac_page'] ) : 1;
@@ -1672,7 +1673,7 @@ final class Portal {
 
 		if ( $main ) {
 			$link = add_query_arg( $param, rawurlencode( $main ), home_url( '/' ) );
-			echo '<h3>' . esc_html__( 'Your partner link', 'affiliate-captain' ) . '</h3>';
+			echo '<h2>' . esc_html__( 'Your partner link', 'affiliate-captain' ) . '</h2>';
 			echo self::copy_field( $link, __( 'Your partner link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo self::link_snippet( $link, __( 'Your partner link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo self::link_discount( $aff, $main ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -1682,13 +1683,13 @@ final class Portal {
 			// The short landing URL and its QR code: same effect as the partner link, easier to type and print.
 			if ( Features::enabled( 'landing' ) ) {
 				$landing = Landing::url( $aff );
-				echo '<h3>' . ( Features::enabled( 'qr' ) ? esc_html__( 'Short link and QR code', 'affiliate-captain' ) : esc_html__( 'Short link', 'affiliate-captain' ) ) . '</h3>';
+				echo '<h2>' . ( Features::enabled( 'qr' ) ? esc_html__( 'Short link and QR code', 'affiliate-captain' ) : esc_html__( 'Short link', 'affiliate-captain' ) ) . '</h2>';
 				echo '<p class="wpac-muted">' . esc_html__( 'The short link leads to our landing page and works exactly like your partner link – ideal for print, talks and social media profiles.', 'affiliate-captain' ) . '</p>';
 				echo self::copy_field( $landing, __( 'Your short link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				echo self::link_snippet( $landing, __( 'Your short link', 'affiliate-captain' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				self::qr_block( $landing, (string) $aff->slug );
 			} elseif ( Features::enabled( 'qr' ) ) {
-				echo '<h3>' . esc_html__( 'QR code', 'affiliate-captain' ) . '</h3>';
+				echo '<h2>' . esc_html__( 'QR code', 'affiliate-captain' ) . '</h2>';
 				self::qr_block( $link, (string) $aff->slug );
 			}
 
@@ -1698,7 +1699,7 @@ final class Portal {
 			$source   = isset( $_GET['source'] ) ? sanitize_title( wp_unslash( $_GET['source'] ) ) : '';
 			$sub      = isset( $_GET['sub'] ) ? Tracker::clean_sub( sanitize_text_field( wp_unslash( $_GET['sub'] ) ) ) : '';
 			// phpcs:enable
-			echo '<h3>' . esc_html__( 'Link generator', 'affiliate-captain' ) . '</h3>';
+			echo '<h2>' . esc_html__( 'Link generator', 'affiliate-captain' ) . '</h2>';
 			echo '<form method="get" class="wpac-form wpac-form--inline">';
 			self::hidden_args( array( 'target', 'campaign', 'source', 'sub' ) );
 			echo '<input type="hidden" name="wpac_tab" value="links">';
@@ -1724,7 +1725,7 @@ final class Portal {
 
 		echo \WPAffiliateCaptain\Content\Editor::render_targets(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
 
-		echo '<h3>' . esc_html__( 'Your codes', 'affiliate-captain' ) . '</h3>';
+		echo '<h2>' . esc_html__( 'Your codes', 'affiliate-captain' ) . '</h2>';
 		if ( ! $codes ) {
 			echo '<p>' . esc_html__( 'No codes assigned yet.', 'affiliate-captain' ) . '</p>';
 			self::code_request_box( $aff );
@@ -1766,7 +1767,7 @@ final class Portal {
 		if ( ! CodeRequests::enabled() || ! isset( $aff->status ) || 'active' !== $aff->status ) {
 			return;
 		}
-		echo '<section class="wpac-code-request" id="wpac-code-request" aria-labelledby="wpac-code-request-title"><h3 id="wpac-code-request-title">' . esc_html__( 'Request your own code', 'affiliate-captain' ) . '</h3>';
+		echo '<section class="wpac-code-request" id="wpac-code-request" aria-labelledby="wpac-code-request-title"><h2 id="wpac-code-request-title">' . esc_html__( 'Request your own code', 'affiliate-captain' ) . '</h2>';
 		$open = CodeRequests::open_for( (int) $aff->id );
 		if ( $open ) {
 			/* translators: 1: code, 2: date */
@@ -1889,11 +1890,11 @@ final class Portal {
 
 		$guidelines = Settings::localized( 'promotion_guidelines' );
 		if ( '' !== trim( $guidelines ) ) {
-			echo '<h3>' . esc_html__( 'Promotion guidelines', 'affiliate-captain' ) . '</h3><div class="wpac-guidelines">' . wp_kses_post( wpautop( $guidelines ) ) . '</div>';
+			echo '<h2>' . esc_html__( 'Promotion guidelines', 'affiliate-captain' ) . '</h2><div class="wpac-guidelines">' . wp_kses_post( wpautop( $guidelines ) ) . '</div>';
 		}
 
 		$creatives = Creatives::approved_for_group( (int) $aff->group_id );
-		echo '<h3>' . esc_html__( 'Approved creatives', 'affiliate-captain' ) . '</h3>';
+		echo '<h2>' . esc_html__( 'Approved creatives', 'affiliate-captain' ) . '</h2>';
 		if ( ! $creatives ) {
 			echo self::empty_state( __( 'No creatives available yet. You can already use your partner link and QR code.', 'affiliate-captain' ), __( 'Get your link', 'affiliate-captain' ), 'links' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			return;
@@ -2002,7 +2003,8 @@ final class Portal {
 		}
 		echo '</tr></thead><tbody role="rowgroup">';
 		foreach ( $rows as $r ) {
-			$product = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? $r->description : sprintf( '%s (%s)', __( 'Correction', 'affiliate-captain' ), self::kind_label( $r->kind ) );
+			$own     = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? '' : \WPAffiliateCaptain\Commissions\Ledger::partner_entry_label( $r );
+			$product = in_array( $r->kind, array( 'sale', 'bonus' ), true ) ? $r->description : ( '' !== $own ? $own : sprintf( '%s (%s)', __( 'Correction', 'affiliate-captain' ), self::kind_label( $r->kind ) ) );
 			$status  = self::status( $r->status, isset( $labels[ $r->status ] ) ? $labels[ $r->status ] : $r->status );
 			if ( 'rejected' === $r->status && ! empty( $reasons[ (int) $r->id ] ) ) {
 				// Partners see why a commission was rejected.
@@ -2226,7 +2228,7 @@ final class Portal {
 	private static function tab_privacy( $aff ) {
 		$years  = \WPAffiliateCaptain\Privacy\Retention::years();
 		$policy = function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '';
-		echo '<h3>' . esc_html__( 'What we store about you', 'affiliate-captain' ) . '</h3><ul>';
+		echo '<h2>' . esc_html__( 'What we store about you', 'affiliate-captain' ) . '</h2><ul>';
 		foreach (
 			array(
 				__( 'Your account: name or company, e-mail, website, channel and your application.', 'affiliate-captain' ),
@@ -2246,7 +2248,7 @@ final class Portal {
 		if ( $policy ) {
 			echo '<p><a href="' . esc_url( $policy ) . '">' . esc_html__( 'Full privacy policy', 'affiliate-captain' ) . '</a></p>';
 		}
-		echo '<h3>' . esc_html__( 'Your rights', 'affiliate-captain' ) . '</h3><p>' . esc_html__( 'You can request a copy of your data, its erasure, the restriction of its processing, or object to processing based on our legitimate interest. Copy and erasure are confirmed by e-mail first. Records we must keep by law are restricted instead of deleted until the retention period ends.', 'affiliate-captain' ) . '</p>';
+		echo '<h2>' . esc_html__( 'Your rights', 'affiliate-captain' ) . '</h2><p>' . esc_html__( 'You can request a copy of your data, its erasure, the restriction of its processing, or object to processing based on our legitimate interest. Copy and erasure are confirmed by e-mail first. Records we must keep by law are restricted instead of deleted until the retention period ends.', 'affiliate-captain' ) . '</p>';
 		$kept = self::flash( 'wpac_privacy_form_' . get_current_user_id() );
 		echo '<form method="post" class="wpac-form">';
 		wp_nonce_field( 'wpac_portal', '_wpac_nonce' );
@@ -2478,7 +2480,7 @@ final class Portal {
 		echo '<p><button type="submit" class="wpac-button">' . esc_html__( 'Save', 'affiliate-captain' ) . '</button></p></form>';
 
 		// E-mail preferences: optional mails (the same setting as the unsubscribe link in the mails).
-		echo '<h3 id="wpac-mail-prefs">' . esc_html__( 'E-mail notifications', 'affiliate-captain' ) . '</h3><form method="post" class="wpac-form">';
+		echo '<h2 id="wpac-mail-prefs">' . esc_html__( 'E-mail notifications', 'affiliate-captain' ) . '</h2><form method="post" class="wpac-form">';
 		wp_nonce_field( 'wpac_portal', '_wpac_nonce' );
 		echo '<input type="hidden" name="wpac_portal_action" value="notifications"><fieldset><legend class="wpac-sr">' . esc_html__( 'E-mail notifications', 'affiliate-captain' ) . '</legend>';
 		foreach ( \WPAffiliateCaptain\Affiliates\Notifications::optout_labels() as $type => $label ) {
@@ -2491,7 +2493,7 @@ final class Portal {
 
 		$line = self::terms_line( $aff );
 		if ( '' !== $line ) {
-			echo '<h3>' . esc_html__( 'Terms', 'affiliate-captain' ) . '</h3><p>' . $line . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in terms_line().
+			echo '<h2>' . esc_html__( 'Terms', 'affiliate-captain' ) . '</h2><p>' . $line . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in terms_line().
 		}
 		$admin = (string) Settings::get( 'admin_email' );
 		$admin = is_email( $admin ) ? $admin : (string) get_option( 'admin_email' );

@@ -10,14 +10,6 @@ msgstr ""
 "X-Domain: affiliate-captain\n"
 
 #: src/Admin/AddonHints.php
-msgid "PayPal payouts"
-msgstr ""
-
-#: src/Admin/AddonHints.php
-msgid "Pay partners automatically with PayPal Payouts. Available with Affiliate Captain Pro."
-msgstr ""
-
-#: src/Admin/AddonHints.php
 msgid "Partner area design"
 msgstr ""
 

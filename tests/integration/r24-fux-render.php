@@ -350,7 +350,7 @@ check( 'P5-14 admin.css: the scroll box scrolls sideways', true, (bool) preg_mat
 $fx_url = static function () { return 'https://example.test/pro'; };
 add_filter( 'wpac_addon_hint_url', $fx_url );
 $fx_h  = r_render( static function () { AddonHints::render( 'data' ); } );
-$fx_hp = r_render( static function () { AddonHints::render( 'payouts' ); } );
+$fx_hp = r_render( static function () { AddonHints::render( 'promotion' ); } );
 $_GET  = array( 'page' => 'wpac-settings', 'tab' => 'data' );
 $fx_st = r_render( array( SettingsPage::class, 'render' ) );
 remove_filter( 'wpac_addon_hint_url', $fx_url );

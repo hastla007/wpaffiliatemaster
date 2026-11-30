@@ -136,6 +136,27 @@ final class Ledger {
 	}
 
 	/**
+	 * What a partner sees for a booking that is not a sale or bonus (partner area, CSV, REST for
+	 * partners): the kind label – the internal reason (e.g. a refund reason) is not shown. An
+	 * add-on can name its own bookings (e.g. team commissions) with the filter
+	 * wpac_partner_entry_label (contract 1.12.0).
+	 *
+	 * @param object $commission Commission row (kind, description, source, …).
+	 * @return string The add-on's label, or '' when none is given.
+	 */
+	public static function partner_entry_label( $commission ) {
+		/**
+		 * Label partners see for a booking that is not a sale or bonus (default: none, the kind
+		 * label is shown). Return a short text for your own bookings only; never internal reasons.
+		 *
+		 * @param string $label      Label ('' = kind label).
+		 * @param object $commission Commission row.
+		 */
+		$label = (string) apply_filters( 'wpac_partner_entry_label', '', $commission );
+		return trim( sanitize_text_field( $label ) );
+	}
+
+	/**
 	 * Human readable sales source.
 	 *
 	 * @param string $source Source slug.
