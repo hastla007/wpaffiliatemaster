@@ -203,6 +203,11 @@ final class Portal {
 	 * @return array [ header, rows ]
 	 */
 	public static function export_rows( $aff, $kind, array $filters ) {
+		$filters += array( // Missing filters = no filter (no notice for a short array).
+			'status' => '',
+			'from'   => '',
+			'to'     => '',
+		);
 		$rows = array();
 		if ( 'payouts' === $kind ) {
 			list( $list ) = PayoutService::query(
@@ -1352,7 +1357,7 @@ final class Portal {
 			}
 		);
 		if ( $open ) {
-			echo '<h4>' . esc_html__( 'Your next steps', 'affiliate-captain' ) . '</h4><ul class="wpac-steps">';
+			echo '<h3>' . esc_html__( 'Your next steps', 'affiliate-captain' ) . '</h3><ul class="wpac-steps">';
 			foreach ( $steps as $st ) {
 				echo '<li class="' . ( $st[0] ? 'done' : 'todo' ) . '">' . ( $st[0] ? esc_html( $st[1] ) : '<a href="' . esc_url( self::tab_url( $st[2] ) ) . '">' . esc_html( $st[1] ) . '</a>' ) . '<span class="wpac-sr"> – ' . esc_html( $st[0] ? __( 'done', 'affiliate-captain' ) : __( 'open', 'affiliate-captain' ) ) . '</span></li>';
 			}
@@ -1905,7 +1910,7 @@ final class Portal {
 		self::hidden_args( array( 'wpac_sub' ) );
 		echo '<input type="hidden" name="wpac_tab" value="promotion"><label>' . esc_html__( 'Sub-ID for the links below (optional, e.g. the placement)', 'affiliate-captain' ) . ' <input type="text" name="wpac_sub" maxlength="100" value="' . esc_attr( $sub ) . '"></label> <button type="submit" class="wpac-button">' . esc_html__( 'Apply', 'affiliate-captain' ) . '</button></form>';
 		foreach ( $creatives as $c ) {
-			echo '<div class="wpac-creative"><h4>' . esc_html( $c->title ) . ' <small class="wpac-muted">v' . (int) $c->version . '</small></h4>';
+			echo '<div class="wpac-creative"><h3>' . esc_html( $c->title ) . ' <small class="wpac-muted">v' . (int) $c->version . '</small></h3>';
 			/* translators: %s: disclosure note */
 			echo '<p class="wpac-disclosure">' . esc_html( sprintf( __( 'Mandatory label: "%s" – clearly visible at the beginning of your post.', 'affiliate-captain' ), $c->disclosure ) ) . '</p>';
 			$link = Creatives::link( $c, $code, $sub );

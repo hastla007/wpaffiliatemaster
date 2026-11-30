@@ -1,6 +1,6 @@
 <?php
 /**
- * Findings of the Affiliate Captain Pro check on a real site (30.11.2026, NP-1 … NP-3): no
+ * Findings of the Affiliate Captain Pro check on a real site (30.11.2026, NP-1 … NP-7): no
  * built-in PayPal note while that add-on feature is held back; partners see an add-on's own
  * label for its bookings (filter wpac_partner_entry_label, contract 1.12.0); headings of the
  * partner area tabs are h2. Included from run.php after the render files (r_render(), check()).
@@ -13,7 +13,7 @@ use WPAffiliateCaptain\Affiliates\AffiliateRepository;
 use WPAffiliateCaptain\Commissions\Ledger;
 use WPAffiliateCaptain\Portal\Portal;
 
-echo "NP-1 … NP-3 findings of the Pro check (PayPal note, booking label, headings)\n";
+echo "NP-1 … NP-7 findings of the Pro check (PayPal note, booking label, headings, export filters)\n";
 global $wpdb;
 $np_keep_user = isset( $GLOBALS['test_user'] ) ? $GLOBALS['test_user'] : 0;
 $np_keep_get  = $_GET;
@@ -57,16 +57,32 @@ check(
 	)
 );
 
-// NP-3: headings of the partner area are h2 (h1 is the page title of the theme).
-$np_h3 = array();
+// NP-3/NP-4: headings of the partner area start at h2 (h1 is the page title of the theme) and
+// never skip a level (h3 only after an h2, no h4).
+$np_bad = array();
 foreach ( array( 'overview', 'statistics', 'links', 'promotion', 'commissions', 'payouts', 'privacy' ) as $np_tab ) {
 	$_GET = array( 'wpac_tab' => $np_tab );
 	$np_r = r_render( array( Portal::class, 'render' ) );
-	if ( false !== strpos( $np_r[0], '<h3' ) ) {
-		$np_h3[] = $np_tab;
+	preg_match_all( '/<h([1-6])[\s>]/', $np_r[0], $np_lv );
+	$np_prev = 1;
+	foreach ( array_map( 'intval', $np_lv[1] ) as $np_l ) {
+		if ( $np_l > $np_prev + 1 || $np_l < 2 ) {
+			$np_bad[] = $np_tab . ':h' . $np_l;
+		}
+		$np_prev = $np_l;
 	}
 }
-check( 'NP-3 no h3 in any partner area tab (headings are h2)', array(), $np_h3 );
+check( 'NP-3/NP-4 heading order in every partner area tab: starts at h2, no skipped level', array(), $np_bad );
+
+// NP-6: export_rows with an empty filter array = no filter, no notice.
+$np_notes = array();
+set_error_handler( static function ( $no, $msg ) use ( &$np_notes ) {
+	$np_notes[] = $msg;
+	return true;
+} );
+list( , $np_all ) = Portal::export_rows( AffiliateRepository::find( $np_aff ), 'commissions', array() );
+restore_error_handler();
+check( 'NP-6 export_rows without filters: no notice, all bookings (same as empty filters)', array( array(), count( $np_csv0 ) ), array( $np_notes, count( $np_all ) ) );
 
 $_GET                 = $np_keep_get;
 $GLOBALS['test_user'] = $np_keep_user;

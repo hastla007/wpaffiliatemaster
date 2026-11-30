@@ -133,13 +133,15 @@ final class AddonHints {
 			return null;
 		}
 		return array(
-			'id'     => sanitize_key( (string) $row['id'] ),
-			'tab'    => sanitize_key( (string) $row['tab'] ),
-			'title'  => wp_strip_all_tags( (string) $row['title'] ),
-			'text'   => isset( $row['text'] ) ? wp_strip_all_tags( (string) $row['text'] ) : '',
-			'link'   => isset( $row['link'] ) ? esc_url_raw( (string) $row['link'] ) : '',
-			'render'   => isset( $row['render'] ) && is_callable( $row['render'] ) ? $row['render'] : null,
-			'replaces' => isset( $row['replaces'] ) ? array_values( array_filter( array_map( 'sanitize_key', array_map( 'strval', (array) $row['replaces'] ) ) ) ) : array(),
+			'id'        => sanitize_key( (string) $row['id'] ),
+			'tab'       => sanitize_key( (string) $row['tab'] ),
+			'title'     => wp_strip_all_tags( (string) $row['title'] ),
+			'text'      => isset( $row['text'] ) ? wp_strip_all_tags( (string) $row['text'] ) : '',
+			'link'      => isset( $row['link'] ) ? esc_url_raw( (string) $row['link'] ) : '',
+			'render'    => isset( $row['render'] ) && is_callable( $row['render'] ) ? $row['render'] : null,
+			// Contract 1.13.0: id of the add-on's main control; the row title becomes its <label for>.
+			'label_for' => isset( $row['label_for'] ) ? (string) preg_replace( '/[^A-Za-z0-9_\-:.]/', '', (string) $row['label_for'] ) : '',
+			'replaces'  => isset( $row['replaces'] ) ? array_values( array_filter( array_map( 'sanitize_key', array_map( 'strval', (array) $row['replaces'] ) ) ) ) : array(),
 		);
 	}
 
@@ -158,7 +160,8 @@ final class AddonHints {
 				// (wpac_settings_errors, id wpac-addon-err-<id>) describe the group.
 				$error     = \WPAffiliateCaptain\Admin\Pages\SettingsPage::field_error( $row['id'] );
 				$described = trim( ( '' !== $error ? 'wpac-addon-err-' . $row['id'] : '' ) . ( '' !== $row['text'] ? ' wpac-addon-desc-' . $row['id'] : '' ) );
-				echo '<tr><th scope="row">' . esc_html( $row['title'] ) . '</th><td>';
+				$title = '' !== $row['label_for'] ? '<label for="' . esc_attr( $row['label_for'] ) . '">' . esc_html( $row['title'] ) . '</label>' : esc_html( $row['title'] );
+				echo '<tr><th scope="row">' . $title . '</th><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 				echo '<fieldset class="wpac-addon-field"' . ( '' !== $described ? ' aria-describedby="' . esc_attr( $described ) . '"' : '' ) . '><legend class="screen-reader-text">' . esc_html( $row['title'] ) . '</legend>';
 				call_user_func( $row['render'], $tab );
 				echo '</fieldset>';
