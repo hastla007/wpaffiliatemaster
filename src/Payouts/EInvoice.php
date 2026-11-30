@@ -20,8 +20,11 @@
  *   contact with phone and e-mail, postcode and city of both parties); otherwise the EN 16931
  *   core profile – also a valid electronic invoice under §14 Abs. 1 UStG. The plugin does not
  *   collect phone numbers of partners; add-ons can add them (filter wpac_einvoice_data).
- * - The PDF has no embedded XML (no Factur-X/ZUGFeRD): the PDF writer cannot produce PDF/A-3.
- *   Where both are handed out, the XML is the electronic invoice and the PDF a visual copy.
+ * - ZUGFeRD / Factur-X (SET-AC-32, setting einvoice_pdf): documents issued with it embed this XML
+ *   in a PDF/A-3b file (embedded(), Pdf::embed_invoice()); the setting, the buyer reference and
+ *   the buyer e-mail are frozen in the operator snapshot, so the PDF can be built again byte for
+ *   byte. The XML is still offered as a separate file. Either way the XML is the electronic
+ *   invoice and the PDF a visual copy.
  *
  * The XML part (xml(), check(), totals(), split_address()) has no WordPress dependency and is
  * unit tested.
@@ -286,6 +289,34 @@ final class EInvoice {
 	}
 
 	/**
+	 * XML to embed in the PDF of a document issued with ZUGFeRD / Factur-X (SET-AC-32). Called
+	 * while the PDF is laid out (in the document language), before the file exists.
+	 *
+	 * @param object $row      Payout or correction.
+	 * @param array  $op       Operator snapshot of the document.
+	 * @param string $document credit_note|cancellation|correction.
+	 * @return array|null xml, file (factur-x.xml or xrechnung.xml), level (EN 16931 or
+	 *                    XRECHNUNG); null when the document embeds nothing (no self-billing, not
+	 *                    issued with ZUGFeRD, or no taxable line).
+	 */
+	public static function embedded( $row, array $op, $document ) {
+		if ( empty( $op['self_billing'] ) || ! isset( $op['einvoice_pdf'] ) || 'facturx' !== $op['einvoice_pdf'] ) {
+			return null;
+		}
+		$data = 'correction' === $document ? self::correction_data( $row, $op ) : self::payout_data( $row, $op, 'cancellation' === $document );
+		if ( null === $data ) {
+			return null;
+		}
+		$xml       = self::finish( $data, (string) $document, $row );
+		$xrechnung = false !== strpos( $xml, self::XRECHNUNG );
+		return array(
+			'xml'   => $xml,
+			'file'  => $xrechnung ? 'xrechnung.xml' : 'factur-x.xml',
+			'level' => $xrechnung ? 'XRECHNUNG' : 'EN 16931',
+		);
+	}
+
+	/**
 	 * Filters, XML and the self-check (problems are logged, the XML is still delivered).
 	 *
 	 * @param array  $data     Document data.
@@ -465,7 +496,7 @@ final class EInvoice {
 			'issue_date'      => self::day( get_date_from_gmt( (string) ( $storno && $p->storno_at ? $p->storno_at : $p->created_at ) ) ),
 			'currency'        => (string) $p->currency,
 			'notes'           => $notes,
-			'buyer_reference' => self::buyer_reference( $storno ? (string) $p->storno_number : (string) $p->number ),
+			'buyer_reference' => self::buyer_reference( $storno ? (string) $p->storno_number : (string) $p->number, $op ),
 			'seller'          => self::seller( $snap, (int) $p->affiliate_id, $country ),
 			'buyer'           => self::buyer( $op ),
 			'period'          => array( '' !== $first && ( '' === $end || $first <= $end ) ? $first : '', $end ),
@@ -527,7 +558,7 @@ final class EInvoice {
 			'issue_date'      => $day,
 			'currency'        => $cur,
 			'notes'           => array_values( array_filter( $notes, 'strlen' ) ),
-			'buyer_reference' => self::buyer_reference( (string) $c->number ),
+			'buyer_reference' => self::buyer_reference( (string) $c->number, $op ),
 			'seller'          => self::seller( $snap, (int) $c->affiliate_id, $country ),
 			'buyer'           => self::buyer( $op ),
 			'period'          => array( '', $p ? self::day( (string) $p->period_end ) : '' ),
@@ -602,8 +633,8 @@ final class EInvoice {
 	 * @param string $number Document number.
 	 * @return string
 	 */
-	private static function buyer_reference( $number ) {
-		$ref = trim( (string) Settings::get( 'einvoice_buyer_reference' ) );
+	private static function buyer_reference( $number, array $op = array() ) {
+		$ref = trim( (string) ( isset( $op['einvoice_buyer_reference'] ) ? $op['einvoice_buyer_reference'] : Settings::get( 'einvoice_buyer_reference' ) ) );
 		return '' !== $ref ? $ref : (string) $number;
 	}
 
@@ -643,8 +674,12 @@ final class EInvoice {
 	 */
 	private static function buyer( array $op ) {
 		$address = self::split_address( isset( $op['address'] ) ? (string) $op['address'] : '' );
-		$email   = (string) Settings::get( 'admin_email' );
-		$email   = is_email( $email ) ? $email : (string) get_option( 'admin_email' );
+		if ( isset( $op['einvoice_email'] ) ) {
+			$email = (string) $op['einvoice_email']; // Frozen with a document that embeds the XML.
+		} else {
+			$email = (string) Settings::get( 'admin_email' );
+			$email = is_email( $email ) ? $email : (string) get_option( 'admin_email' );
+		}
 		return array(
 			'name'     => isset( $op['name'] ) ? (string) $op['name'] : '',
 			'lines'    => $address['lines'],

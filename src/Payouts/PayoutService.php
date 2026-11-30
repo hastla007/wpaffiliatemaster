@@ -670,6 +670,15 @@ final class PayoutService {
 			if ( $notes ) {
 				$op['notes'] = $notes;
 			}
+			// ZUGFeRD / Factur-X (SET-AC-32): the document embeds its XML, so everything the XML takes
+			// from the settings is frozen with it (the PDF must be built again byte for byte).
+			if ( $op['self_billing'] && 'facturx' === (string) Settings::get( 'einvoice_pdf' ) ) {
+				$email                          = (string) Settings::get( 'admin_email' );
+				$email                          = is_email( $email ) ? $email : (string) get_option( 'admin_email' );
+				$op['einvoice_pdf']             = 'facturx';
+				$op['einvoice_buyer_reference'] = trim( (string) Settings::get( 'einvoice_buyer_reference' ) );
+				$op['einvoice_email']           = is_email( $email ) ? $email : '';
+			}
 		}
 		return $op;
 	}

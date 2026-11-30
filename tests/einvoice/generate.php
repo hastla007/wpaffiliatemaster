@@ -242,5 +242,62 @@ $sb2 = $partner( 'small-business-xr', array( 'tax_status' => 'small_business', '
 $earn( $sb2, 'o-12', 40000 );
 $write( '12-xrechnung-credit-note-small-business-E', EInvoice::payout_xml( $payout( $sb2 ) ) );
 
+/* ZUGFeRD / Factur-X (SET-AC-32): documents issued with the setting embed their XML in a
+ * PDF/A-3b file; written to <dir>/pdfa for veraPDF (tests/einvoice/validate-pdfa.sh). The
+ * embedded XML equals the separate XML, which the KoSIT validator checks like the samples above. */
+$pdfa_dir = $out_dir . '/pdfa';
+if ( ! is_dir( $pdfa_dir ) ) {
+	mkdir( $pdfa_dir, 0777, true );
+}
+$write_pdf = static function ( $name, $bytes ) use ( $pdfa_dir, &$failed ) {
+	if ( ! is_string( $bytes ) || 0 !== strpos( $bytes, '%PDF-1.7' ) || false === strpos( $bytes, '/AFRelationship' ) ) {
+		fwrite( STDERR, "FAIL  pdfa/{$name}.pdf: no PDF/A with embedded e-invoice\n" );
+		++$failed;
+		return;
+	}
+	file_put_contents( $pdfa_dir . '/' . $name . '.pdf', $bytes );
+	echo 'pdfa/' . $name . ".pdf\n";
+};
+update_option( 'wpac_settings', array_merge( get_option( 'wpac_settings' ), array( 'einvoice_pdf' => 'facturx', 'document_footer' => "Segelschule Test GmbH · Hafen 1 · 20457 Hamburg\nUSt-IdNr. DE999999999" ) ) );
+Settings::flush_cache();
+// XRechnung data known (seller phone filter above, Leitweg-ID): xrechnung.xml.
+$fx_a = $partner( 'facturx-xr', array( 'tax_status' => 'business', 'vat_id' => 'DE833333333', 'legal_name' => 'Łukasz Müller' ) );
+$earn( $fx_a, 'o-fx-1', 150000 );
+$fx_p = $payout( $fx_a );
+$write_pdf( '01-facturx-xrechnung-credit-note', WPAffiliateCaptain\Payouts\Statement::build( $fx_p ) );
+PayoutService::mark_paid( (int) $fx_p->id );
+$fx_k = Corrections::create( (int) $fx_p->id, 12000, 'Satz 12 %', 'sample-fx-k1', (int) $fx_p->net_minor );
+$fx_k = is_wp_error( $fx_k ) ? null : Corrections::find( (int) $fx_k );
+$write_pdf( '02-facturx-xrechnung-correction', $fx_k ? Corrections::build( $fx_k ) : null );
+$fx_c = $partner( 'facturx-storno', array( 'tax_status' => 'business', 'vat_id' => 'DE844444444' ) );
+$earn( $fx_c, 'o-fx-3', 70000 );
+$fx_cp = $payout( $fx_c );
+PayoutService::cancel( (int) $fx_cp->id, 'Falscher Zeitraum', true );
+$write_pdf( '03-facturx-xrechnung-cancellation', WPAffiliateCaptain\Payouts\Statement::build( PayoutService::find( (int) $fx_cp->id ), true ) );
+// EN 16931 profile (no seller phone, no Leitweg-ID): factur-x.xml.
+remove_all_filters( 'wpac_einvoice_data' );
+update_option( 'wpac_settings', array_merge( get_option( 'wpac_settings' ), array( 'einvoice_buyer_reference' => '' ) ) );
+Settings::flush_cache();
+$fx_e = $partner( 'facturx-en', array( 'tax_status' => 'small_business', 'tax_number' => '12/345/67892' ) );
+$earn( $fx_e, 'o-fx-4', 40000 );
+$write_pdf( '04-facturx-en16931-credit-note', WPAffiliateCaptain\Payouts\Statement::build( $payout( $fx_e ) ) );
+// A logo with transparency (RGBA PNG → image with soft mask) on a PDF/A page.
+$png_chunk = static function ( $type, $data ) {
+	return pack( 'N', strlen( $data ) ) . $type . $data . pack( 'N', crc32( $type . $data ) );
+};
+$png_raw   = '';
+for ( $y = 0; $y < 8; $y++ ) {
+	$png_raw .= "\0" . str_repeat( pack( 'C4', 20, 80, 160, 32 * $y ), 8 );
+}
+$png  = "\x89PNG\r\n\x1a\n" . $png_chunk( 'IHDR', pack( 'NNCCCCC', 8, 8, 8, 6, 0, 0, 0 ) ) . $png_chunk( 'IDAT', gzcompress( $png_raw ) ) . $png_chunk( 'IEND', '' );
+$logo = WPAffiliateCaptain\Payouts\Pdf::image_info( $png );
+$doc  = new WPAffiliateCaptain\Payouts\Pdf( array( 'title' => 'Gutschrift GS-LOGO', 'author' => 'Segelschule Test GmbH', 'created' => 1764000000 ) );
+if ( $logo ) {
+	$doc->image( $logo, 50, 40, 40, 40 );
+}
+$doc->text( 50, 100, 'Gutschrift mit Logo (Transparenz) – Łódź', 12, true );
+$doc->embed_invoice( (string) EInvoice::payout_xml( $p_std ), 'factur-x.xml', 'EN 16931' );
+$write_pdf( '05-facturx-logo-with-transparency', $logo && '' !== $logo['smask'] ? $doc->output() : null );
+
 echo count( $written ) . " sample(s) written to {$out_dir}\n";
 exit( $failed ? 1 : 0 );

@@ -735,6 +735,9 @@ final class PayoutsPage {
 		}
 		$text = Money::format( (int) $min, $currency );
 		$note = \WPAffiliateCaptain\Core\Fx::rates_note();
+		if ( 'method' === $info['source'] ) {
+			$text .= ' ' . __( '(minimum of the payment method)', 'affiliate-captain' ); // SET-AC-19a.
+		}
 		if ( 'converted' === $info['source'] && '' !== $note ) {
 			/* translators: %s: "Reference exchange rates as of <date>" */
 			$text .= ' ' . sprintf( __( '(converted; %s)', 'affiliate-captain' ), $note );

@@ -3231,6 +3231,9 @@ msgstr "(%s – Höchstauszahlung erreicht, der Rest bleibt auszahlbar)"
 msgid "cannot be checked (no exchange rate for %s)"
 msgstr "kann nicht geprüft werden (kein Wechselkurs für %s)"
 
+msgid "(minimum of the payment method)"
+msgstr "(Mindestbetrag der Zahlart)"
+
 msgid "(converted; %s)"
 msgstr "(umgerechnet; %s)"
 
@@ -4058,6 +4061,12 @@ msgstr "Nie (nur Download)"
 
 msgid "Every credit note, correction credit note and cancellation can also be downloaded as an electronic invoice (UN/CEFACT CII XML, EN 16931; XRechnung profile when all its data are known) next to the PDF, in the partner area and here. From 2027/2028 domestic VAT-registered partners need it: the XML is then the invoice, the PDF a visual copy."
 msgstr "Jede Gutschrift, Korrekturgutschrift und jedes Storno lässt sich neben dem PDF auch als E-Rechnung herunterladen (UN/CEFACT-CII-XML nach EN 16931; XRechnung-Profil, wenn alle dafür nötigen Angaben vorliegen), im Partnerbereich und hier. Ab 2027/2028 brauchen inländische regelbesteuerte Partner sie: Das XML ist dann die Rechnung, das PDF eine Sichtkopie."
+
+msgid "Separate XML file only (the PDF stays an ordinary PDF)"
+msgstr "Nur getrennte XML-Datei (das PDF bleibt ein gewöhnliches PDF)"
+
+msgid "ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file"
+msgstr "ZUGFeRD / Factur-X: XML im PDF eingebettet (PDF/A-3), zusätzlich die getrennte XML-Datei"
 
 msgid "VAT ID check (VIES)"
 msgstr "Prüfung der USt-IdNr. (VIES)"
@@ -5967,6 +5976,12 @@ msgstr "Die Höchstauszahlung muss mindestens so hoch wie die Mindestauszahlung 
 msgid "The minimum payout cannot be higher than the maximum payout."
 msgstr "Die Mindestauszahlung kann nicht höher als die Höchstauszahlung sein."
 
+msgid "Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout)."
+msgstr "Bitte geben Sie einen Betrag ein (z. B. 50 oder 50,00; 0 = nur die Mindestauszahlung)."
+
+msgid "The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid."
+msgstr "Der Mindestbetrag dieser Zahlart darf nicht über der Höchstauszahlung (%s) liegen: Partner mit dieser Zahlart könnten sonst nie ausgezahlt werden."
+
 msgid "The minimum payout in %1$s is higher than the maximum payout converted to %1$s (%2$s). Partners paid in this currency could never be paid – lower the minimum or raise the maximum payout."
 msgstr "Die Mindestauszahlung in %1$s ist höher als die in %1$s umgerechnete Höchstauszahlung (%2$s). Partner mit dieser Währung könnten nie ausgezahlt werden – senken Sie die Mindestauszahlung oder erhöhen Sie die Höchstauszahlung."
 
@@ -6750,6 +6765,12 @@ msgstr "E-Rechnung (XML) mit der Gutschrift-E-Mail senden"
 msgid "Whether the electronic invoice (XML) is attached to the credit note e-mail."
 msgstr "Ob die E-Rechnung (XML) an die Gutschrift-E-Mail angehängt wird."
 
+msgid "E-invoice in the PDF (ZUGFeRD / Factur-X)"
+msgstr "E-Rechnung im PDF (ZUGFeRD / Factur-X)"
+
+msgid "ZUGFeRD / Factur-X: credit notes, cancellations and correction credit notes are issued as PDF/A-3 with the electronic invoice (XML) embedded; the XML stays available as a separate file. Applies to documents issued from now on (frozen with each document)."
+msgstr "ZUGFeRD / Factur-X: Gutschriften, Stornos und Korrekturgutschriften werden als PDF/A-3 mit eingebetteter E-Rechnung (XML) ausgestellt; die XML bleibt als eigene Datei verfügbar. Gilt für Belege, die ab jetzt ausgestellt werden (wird mit jedem Beleg eingefroren)."
+
 msgid "Buyer reference on e-invoices (e.g. Leitweg-ID)"
 msgstr "Käuferreferenz auf E-Rechnungen (z. B. Leitweg-ID)"
 
@@ -6932,6 +6953,24 @@ msgstr "Erinnerung am Tag des Monats"
 
 msgid "Day of the month for the payout reminder (1 to 28, so it exists in every month)."
 msgstr "Tag im Monat für die Auszahlungserinnerung (1 bis 28, damit es ihn in jedem Monat gibt)."
+
+msgid "Minimum payout for SEPA bank transfer"
+msgstr "Mindestauszahlung bei SEPA-Überweisung"
+
+msgid "Own minimum for partners paid by SEPA bank transfer. The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
+msgstr "Eigener Mindestbetrag für Partner, die per SEPA-Überweisung ausgezahlt werden. Es gilt der höhere Wert von diesem und der Mindestauszahlung; maßgeblich ist die Zahlart zum Zeitpunkt des Auszahlungslaufs. 0 = nur die Mindestauszahlung."
+
+msgid "Minimum payout for bank transfer outside SEPA"
+msgstr "Mindestauszahlung bei Überweisung außerhalb SEPA"
+
+msgid "Own minimum for partners paid by bank transfer outside SEPA (often with higher fees). The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
+msgstr "Eigener Mindestbetrag für Partner, die per Überweisung außerhalb SEPA ausgezahlt werden (oft mit höheren Gebühren). Es gilt der höhere Wert von diesem und der Mindestauszahlung; maßgeblich ist die Zahlart zum Zeitpunkt des Auszahlungslaufs. 0 = nur die Mindestauszahlung."
+
+msgid "Minimum payout for other payment methods"
+msgstr "Mindestauszahlung bei anderen Zahlarten"
+
+msgid "Own minimum for partners paid by another payment method (e.g. PayPal, Wise). The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
+msgstr "Eigener Mindestbetrag für Partner, die über eine andere Zahlart (z. B. PayPal, Wise) ausgezahlt werden. Es gilt der höhere Wert von diesem und der Mindestauszahlung; maßgeblich ist die Zahlart zum Zeitpunkt des Auszahlungslaufs. 0 = nur die Mindestauszahlung."
 
 msgid "Maximum payout"
 msgstr "Höchstauszahlung"

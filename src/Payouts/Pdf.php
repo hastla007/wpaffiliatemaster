@@ -39,6 +39,17 @@ final class Pdf {
 	/** @var string[] Footer lines printed at the bottom of every page (SET-AC-16). */
 	private $footer = array();
 
+	/**
+	 * Electronic invoice to embed (SET-AC-32): xml, file, level. With it the document is written
+	 * as PDF/A-3b (Factur-X 1.0 / ZUGFeRD 2.x) when possible.
+	 *
+	 * @var array|null
+	 */
+	private $invoice = null;
+
+	/** @var string Why the last output() was not PDF/A although an invoice was given ('' = none). */
+	private $pdfa_skipped = '';
+
 	/** Footer: font size and line height in points. */
 	const FOOTER_SIZE = 7;
 	const FOOTER_LINE = 9;
@@ -67,6 +78,33 @@ final class Pdf {
 	public function __construct( array $meta = array() ) {
 		$this->meta = $meta;
 		$this->add_page();
+	}
+
+	/**
+	 * Embed an electronic invoice (Factur-X/ZUGFeRD): output() then writes PDF/A-3b with the
+	 * XML as associated file. Documents with a CMYK image cannot be PDF/A with the sRGB output
+	 * intent; they stay ordinary PDFs (see pdfa_skipped()).
+	 *
+	 * @param string $xml   CII XML.
+	 * @param string $file  Attachment name (factur-x.xml or xrechnung.xml).
+	 * @param string $level Factur-X conformance level (EN 16931 or XRECHNUNG).
+	 */
+	public function embed_invoice( $xml, $file = 'factur-x.xml', $level = 'EN 16931' ) {
+		$this->invoice = array(
+			'xml'   => (string) $xml,
+			'file'  => (string) $file,
+			'level' => (string) $level,
+		);
+	}
+
+	/**
+	 * Why the last output() did not write PDF/A although an invoice was embedded: cmyk_image,
+	 * font_missing or '' (written as PDF/A, or no invoice).
+	 *
+	 * @return string
+	 */
+	public function pdfa_skipped() {
+		return $this->pdfa_skipped;
 	}
 
 	/** Start a new page. */
@@ -673,6 +711,19 @@ final class Pdf {
 	 * @return string
 	 */
 	public function output() {
+		$this->pdfa_skipped = '';
+		$pdfa               = null !== $this->invoice;
+		if ( $pdfa ) {
+			foreach ( $this->images as $img ) {
+				if ( 'DeviceCMYK' === $img['cs'] ) {
+					$this->pdfa_skipped = 'cmyk_image';
+				}
+			}
+			if ( '' === $this->pdfa_skipped && ( ! PdfFont::load( false ) || ! PdfFont::load( true ) ) ) {
+				$this->pdfa_skipped = 'font_missing';
+			}
+			$pdfa = '' === $this->pdfa_skipped;
+		}
 		$objects = array();
 		$n       = count( $this->pages );
 		// 1: catalog, 2: pages, 3: font regular, 4: font bold, 5: info; then page/content pairs.
@@ -690,7 +741,14 @@ final class Pdf {
 			// Original spelling of transliterated texts (the fonts cannot show them).
 			$subject = ' /Subject ' . self::utf16( 'Original spelling: ' . implode( ' | ', $this->transliterated() ) );
 		}
-		$objects[5] = '<< /Title ' . self::utf16( isset( $this->meta['title'] ) ? $this->meta['title'] : '' ) . ' /Author ' . self::utf16( isset( $this->meta['author'] ) ? $this->meta['author'] : '' ) . $subject . ' /Producer (Affiliate Captain) /CreationDate (D:' . gmdate( 'YmdHis', $created ) . "Z) >>";
+		$title      = isset( $this->meta['title'] ) ? (string) $this->meta['title'] : '';
+		$author     = isset( $this->meta['author'] ) ? (string) $this->meta['author'] : '';
+		$objects[5] = '<< /Title ' . self::utf16( $title ) . ' /Author ' . self::utf16( $author ) . $subject . ' /Producer (Affiliate Captain) /CreationDate (D:' . gmdate( 'YmdHis', $created ) . "Z) >>";
+		if ( $pdfa ) {
+			// PDF/A: the same values as in the XMP metadata, dates with an explicit offset.
+			$date       = '(' . PdfA::pdf_date( $created ) . ')';
+			$objects[5] = '<< /Title ' . self::utf16( $title ) . ' /Author ' . self::utf16( $author ) . $subject . ' /Producer (Affiliate Captain) /CreationDate ' . $date . ' /ModDate ' . $date . ' >>';
+		}
 		// Images after the pages: XObject (and its soft mask) per placed image.
 		$image_ids = array();
 		$next      = 6 + 2 * $n;
@@ -721,11 +779,15 @@ final class Pdf {
 			}
 			$xobjects = '' !== $xobjects ? ' /XObject <<' . $xobjects . ' >>' : '';
 			$objects[ $page_id ] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . self::WIDTH . ' ' . self::HEIGHT . '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' . $xobjects . ' >> /Contents ' . ( $page_id + 1 ) . ' 0 R >>';
-			$objects[ $page_id + 1 ] = '<< /Length ' . strlen( $content ) . " >>\nstream\n" . $content . "endstream";
+			// PDF/A wants an end-of-line before "endstream" that is not counted in /Length.
+			$objects[ $page_id + 1 ] = '<< /Length ' . strlen( $content ) . " >>\nstream\n" . $content . ( $pdfa ? "\n" : '' ) . 'endstream';
+		}
+		if ( $pdfa ) {
+			$this->pdfa_objects( $objects, $next, $created, $title, $author );
 		}
 		ksort( $objects );
 
-		$out     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+		$out     = $pdfa ? "%PDF-1.7\n%\xE2\xE3\xCF\xD3\n" : "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
 		$offsets = array();
 		foreach ( $objects as $id => $body ) {
 			$offsets[ $id ] = strlen( $out );
@@ -737,7 +799,68 @@ final class Pdf {
 		for ( $i = 1; $i <= $max; $i++ ) {
 			$out .= sprintf( "%010d 00000 n \n", $offsets[ $i ] );
 		}
-		$out .= "trailer\n<< /Size " . ( $max + 1 ) . " /Root 1 0 R /Info 5 0 R >>\nstartxref\n" . $xref . "\n%%EOF\n";
+		$id   = $pdfa ? ' /ID [<' . md5( $out ) . '> <' . md5( $out ) . '>]' : '';
+		$out .= "trailer\n<< /Size " . ( $max + 1 ) . " /Root 1 0 R /Info 5 0 R" . $id . " >>\nstartxref\n" . $xref . "\n%%EOF\n";
 		return $out;
+	}
+
+	/**
+	 * PDF/A-3b parts (SET-AC-32): embedded fonts in place of the standard fonts, XMP metadata,
+	 * sRGB output intent and the invoice XML as associated file of the document.
+	 *
+	 * @param array  $objects Objects (changed).
+	 * @param int    $next    Next free object number.
+	 * @param int    $created Creation time.
+	 * @param string $title   Title.
+	 * @param string $author  Author.
+	 */
+	private function pdfa_objects( array &$objects, $next, $created, $title, $author ) {
+		$stream = static function ( $dict, $data ) {
+			return '<< ' . $dict . ' /Length ' . strlen( $data ) . " >>\nstream\n" . $data . "\nendstream";
+		};
+		foreach ( array( 3 => false, 4 => true ) as $id => $bold ) {
+			$font             = PdfFont::load( $bold );
+			$file             = $next++;
+			$desc             = $next++;
+			$packed           = (string) gzcompress( $font['data'], 9 );
+			$objects[ $file ] = $stream( '/Filter /FlateDecode /Length1 ' . strlen( $font['data'] ), $packed );
+			$objects[ $desc ] = '<< /Type /FontDescriptor /FontName /' . $font['name'] . ' /Flags ' . $font['flags']
+				. ' /FontBBox [' . implode( ' ', $font['bbox'] ) . '] /ItalicAngle ' . $font['italic_angle']
+				. ' /Ascent ' . $font['ascent'] . ' /Descent ' . $font['descent'] . ' /CapHeight ' . $font['cap_height']
+				. ' /StemV ' . $font['stem_v'] . ' /FontFile2 ' . $file . ' 0 R >>';
+			$objects[ $id ]   = '<< /Type /Font /Subtype /TrueType /BaseFont /' . $font['name'] . ' /FirstChar ' . PdfFont::FIRST . ' /LastChar ' . PdfFont::LAST
+				. ' /Widths [' . implode( ' ', $font['widths'] ) . '] /Encoding /WinAnsiEncoding /FontDescriptor ' . $desc . ' 0 R >>';
+		}
+		$subject = $this->originals ? 'Original spelling: ' . implode( ' | ', $this->transliterated() ) : '';
+		$meta    = $next++;
+		$icc     = $next++;
+		$embed   = $next++;
+		$spec    = $next++;
+		$xml     = $this->invoice['xml'];
+		$name    = self::literal( $this->invoice['file'] );
+		$date    = '(' . PdfA::pdf_date( $created ) . ')';
+
+		$objects[ $meta ]  = $stream(
+			'/Type /Metadata /Subtype /XML',
+			PdfA::xmp(
+				array(
+					'title'    => $title,
+					'author'   => $author,
+					'subject'  => $subject,
+					'producer' => 'Affiliate Captain',
+					'created'  => $created,
+					'file'     => $this->invoice['file'],
+					'level'    => $this->invoice['level'],
+				)
+			)
+		);
+		$profile           = PdfA::srgb_profile();
+		$objects[ $icc ]   = $stream( '/N 3 /Filter /FlateDecode', (string) gzcompress( $profile, 9 ) );
+		$objects[ $embed ] = $stream( '/Type /EmbeddedFile /Subtype /text#2Fxml /Filter /FlateDecode /Params << /ModDate ' . $date . ' /Size ' . strlen( $xml ) . ' /CheckSum <' . md5( $xml ) . '> >>', (string) gzcompress( $xml, 9 ) );
+		$objects[ $spec ]  = '<< /Type /Filespec /F ' . $name . ' /UF ' . $name . ' /EF << /F ' . $embed . ' 0 R /UF ' . $embed . ' 0 R >> /Desc (Factur-X/ZUGFeRD electronic invoice) /AFRelationship /Alternative >>';
+		$objects[1]        = '<< /Type /Catalog /Pages 2 0 R /Metadata ' . $meta . ' 0 R'
+			. ' /OutputIntents [<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (' . PdfA::CONDITION . ') /Info (' . PdfA::CONDITION . ') /DestOutputProfile ' . $icc . ' 0 R >>]'
+			. ' /Names << /EmbeddedFiles << /Names [' . $name . ' ' . $spec . ' 0 R] >> >> /AF [' . $spec . ' 0 R]'
+			. ' /ViewerPreferences << /DisplayDocTitle true >> /PageMode /UseAttachments >>';
 	}
 }

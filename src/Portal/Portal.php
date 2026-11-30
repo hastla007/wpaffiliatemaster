@@ -1265,7 +1265,7 @@ final class Portal {
 				$out[ __( 'Monthly bonus', 'affiliate-captain' ) ] = implode( '; ', $steps ) . '. ' . __( 'The bonus is calculated after the end of the month from the orders that were not refunded.', 'affiliate-captain' );
 			}
 		}
-		$min = max( 0, (int) Settings::for_affiliate( 'min_payout_minor', (int) $aff->id ) );
+		$min = max( 0, (int) \WPAffiliateCaptain\Core\Fx::min_payout( (string) Settings::get( 'currency' ), (int) $aff->id ) ); // With the minimum of the payment method (SET-AC-19a).
 		$out[ __( 'Minimum payout amount', 'affiliate-captain' ) ] = $min > 0 ? Money::format( $min, (string) Settings::get( 'currency' ) ) : __( 'No minimum amount', 'affiliate-captain' );
 		$max = max( 0, (int) Settings::for_affiliate( 'max_payout_minor', (int) $aff->id ) );
 		if ( $max > 0 ) {

@@ -4164,6 +4164,10 @@ msgstr ""
 msgid "cannot be checked (no exchange rate for %s)"
 msgstr ""
 
+#: src/Admin/Pages/PayoutsPage.php
+msgid "(minimum of the payment method)"
+msgstr ""
+
 #. translators: %s: "Reference exchange rates as of <date>"
 #: src/Admin/Pages/PayoutsPage.php
 msgid "(converted; %s)"
@@ -5336,6 +5340,14 @@ msgstr ""
 
 #: src/Admin/Pages/SettingsPage.php
 msgid "Every credit note, correction credit note and cancellation can also be downloaded as an electronic invoice (UN/CEFACT CII XML, EN 16931; XRechnung profile when all its data are known) next to the PDF, in the partner area and here. From 2027/2028 domestic VAT-registered partners need it: the XML is then the invoice, the PDF a visual copy."
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php
+msgid "Separate XML file only (the PDF stays an ordinary PDF)"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php
+msgid "ZUGFeRD / Factur-X: XML embedded in the PDF (PDF/A-3), plus the separate XML file"
 msgstr ""
 
 #: src/Admin/Pages/SettingsPage.php src/Privacy/Privacy.php
@@ -8274,6 +8286,15 @@ msgstr ""
 msgid "The minimum payout cannot be higher than the maximum payout."
 msgstr ""
 
+#: src/Core/Settings.php
+msgid "Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout)."
+msgstr ""
+
+#. translators: %s: maximum payout
+#: src/Core/Settings.php
+msgid "The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid."
+msgstr ""
+
 #. translators: 1: currency code, 2: maximum payout converted to that currency
 #: src/Core/Settings.php
 msgid "The minimum payout in %1$s is higher than the maximum payout converted to %1$s (%2$s). Partners paid in this currency could never be paid – lower the minimum or raise the maximum payout."
@@ -9324,6 +9345,14 @@ msgid "Whether the electronic invoice (XML) is attached to the credit note e-mai
 msgstr ""
 
 #: src/Core/SettingsSchema.php
+msgid "E-invoice in the PDF (ZUGFeRD / Factur-X)"
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "ZUGFeRD / Factur-X: credit notes, cancellations and correction credit notes are issued as PDF/A-3 with the electronic invoice (XML) embedded; the XML stays available as a separate file. Applies to documents issued from now on (frozen with each document)."
+msgstr ""
+
+#: src/Core/SettingsSchema.php
 msgid "Buyer reference on e-invoices (e.g. Leitweg-ID)"
 msgstr ""
 
@@ -9565,6 +9594,30 @@ msgstr ""
 
 #: src/Core/SettingsSchema.php
 msgid "Day of the month for the payout reminder (1 to 28, so it exists in every month)."
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Minimum payout for SEPA bank transfer"
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Own minimum for partners paid by SEPA bank transfer. The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Minimum payout for bank transfer outside SEPA"
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Own minimum for partners paid by bank transfer outside SEPA (often with higher fees). The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Minimum payout for other payment methods"
+msgstr ""
+
+#: src/Core/SettingsSchema.php
+msgid "Own minimum for partners paid by another payment method (e.g. PayPal, Wise). The higher of this and the minimum payout applies; the payment method at the time of the payout run counts. 0 = only the minimum payout."
 msgstr ""
 
 #: src/Core/SettingsSchema.php
