@@ -195,7 +195,7 @@ final class SettingsTransfer {
 		// A currency change converts the stored amounts like the settings page does, unless they
 		// are given together with the new currency (P1-04).
 		$fx_change = strtoupper( $currency ) !== strtoupper( (string) $current['currency'] );
-		foreach ( array( 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'fraud_max_order_minor' => 'fraud_max_order' ) as $minor_key => $field ) {
+		foreach ( array( 'min_payout_minor' => 'min_payout', 'min_payout_sepa_minor' => 'min_payout_sepa', 'min_payout_bank_minor' => 'min_payout_bank', 'min_payout_manual_minor' => 'min_payout_manual', 'max_payout_minor' => 'max_payout', 'fraud_max_order_minor' => 'fraud_max_order' ) as $minor_key => $field ) {
 			if ( ! $fx_change || array_key_exists( $minor_key, $wanted ) ) {
 				$input[ $field ] = Money::to_decimal( (int) $input[ $minor_key ], $currency );
 			}
@@ -231,6 +231,9 @@ final class SettingsTransfer {
 		$field_of = array(
 			'min_payout'      => 'min_payout_minor',
 			'max_payout'      => 'max_payout_minor',
+			'min_payout_sepa'   => 'min_payout_sepa_minor',
+			'min_payout_bank'   => 'min_payout_bank_minor',
+			'min_payout_manual' => 'min_payout_manual_minor',
 			'fraud_max_order' => 'fraud_max_order_minor',
 		);
 		foreach ( $errors as $field => $message ) {
@@ -242,7 +245,7 @@ final class SettingsTransfer {
 		$keys = array_keys( $wanted );
 		if ( $fx_change && ! isset( $out['errors']['currency'] ) ) {
 			// Values derived from the currency change go along with it.
-			$keys = array_unique( array_merge( $keys, array( 'min_payout_minor', 'max_payout_minor', 'fraud_max_order_minor', 'exchange_rates', 'min_payout_currency', 'default_rate' ) ) );
+			$keys = array_unique( array_merge( $keys, array( 'min_payout_minor', 'min_payout_sepa_minor', 'min_payout_bank_minor', 'min_payout_manual_minor', 'max_payout_minor', 'fraud_max_order_minor', 'exchange_rates', 'min_payout_currency', 'default_rate' ) ) );
 		}
 		if ( array_intersect( array( 'exchange_rates', 'currency' ), $keys ) ) {
 			$keys[] = 'exchange_rates_date'; // Follows the rates (SET-AC-29).

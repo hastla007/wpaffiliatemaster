@@ -81,6 +81,9 @@ final class SettingsPage {
 			// A new program currency also converts the amounts of other tabs (R5-O2, R7-AD18).
 			$keys[]              = 'min_payout_minor';
 			$keys[]              = 'max_payout_minor';
+			$keys[]              = 'min_payout_sepa_minor';
+			$keys[]              = 'min_payout_bank_minor';
+			$keys[]              = 'min_payout_manual_minor';
 			$keys[]              = 'fraud_max_order_minor';
 			$notices['currency'] = ( isset( $notices['currency'] ) ? $notices['currency'] . ' ' : '' ) . self::currency_leftovers();
 		}
@@ -572,6 +575,9 @@ final class SettingsPage {
 		$labels['fraud_max_order'] = $labels['fraud_max_order_minor'];
 		$labels['min_payout']      = $labels['min_payout_minor'];
 		$labels['max_payout']      = $labels['max_payout_minor'];
+		foreach ( array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' ) as $field ) {
+			$labels[ $field ] = $labels[ $field . '_minor' ];
+		}
 		return $labels;
 	}
 
@@ -1078,6 +1084,11 @@ final class SettingsPage {
 		self::checkbox( 'payout_method_sepa', null, $s );
 		self::checkbox( 'payout_method_bank', null, $s );
 		self::checkbox( 'payout_method_manual', null, $s );
+		// Minimum payout per payment method (SET-AC-19a).
+		foreach ( array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' ) as $field ) {
+			$err = self::error_parts( $field, true );
+			echo '<tr><th><label for="wpac-' . esc_attr( $field ) . '">' . esc_html( SettingsSchema::label( $field . '_minor' ) ) . '</label></th><td><input type="text" id="wpac-' . esc_attr( $field ) . '" name="wpac[' . esc_attr( $field ) . ']" value="' . esc_attr( self::shown( $field, Money::to_decimal( (int) $s[ $field . '_minor' ], $currency ) ) ) . '" class="small-text" inputmode="decimal"' . $err[0] . '> ' . esc_html( $currency ) . $err[1] . '<p class="description" id="wpac-desc-' . esc_attr( $field ) . '">' . esc_html( SettingsSchema::help( $field . '_minor' ) ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- error_parts() is escaped.
+		}
 		self::number( 'payout_request_note_days', null, $s );
 		self::number( 'claim_cancel_days', null, $s );
 		self::end();

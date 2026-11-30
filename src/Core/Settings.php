@@ -686,7 +686,7 @@ final class Settings {
 			}
 			$converted = array();
 			$scaled    = array();
-			foreach ( array( 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'fraud_max_order_minor' => 'fraud_max_order' ) as $key => $field ) {
+			foreach ( array( 'min_payout_minor' => 'min_payout', 'min_payout_sepa_minor' => 'min_payout_sepa', 'min_payout_bank_minor' => 'min_payout_bank', 'min_payout_manual_minor' => 'min_payout_manual', 'max_payout_minor' => 'max_payout', 'fraud_max_order_minor' => 'fraud_max_order' ) as $key => $field ) {
 				if ( isset( $in[ $field ] ) ) {
 					continue; // Entered together with the currency: parsed in the new currency.
 				}
@@ -1061,6 +1061,39 @@ final class Settings {
 			$out['min_payout_minor'] = (int) $old( 'min_payout_minor' );
 		}
 		self::check_currency_minimums( $in, $out, $errors, $old );
+		self::sanitize_method_minimums( $in, $out, $errors, $old, $d );
+	}
+
+	/**
+	 * Minimum payout per payment method (SET-AC-19a): 0 = only the minimum payout; never above
+	 * the maximum payout (partners paid that way could never be paid).
+	 *
+	 * @param array    $in     Raw input.
+	 * @param array    $out    Sanitized settings so far (extended).
+	 * @param array    $errors Rejected fields (extended).
+	 * @param callable $old    Stored value of a key.
+	 * @param array    $d      Defaults.
+	 */
+	private static function sanitize_method_minimums( array $in, array &$out, array &$errors, callable $old, array $d ) {
+		foreach ( array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' ) as $field ) {
+			$key         = $field . '_minor';
+			$out[ $key ] = isset( $out[ $key ] ) ? (int) $out[ $key ] : (int) $old( $key );
+			if ( isset( $in[ $field ] ) ) {
+				$problem = '';
+				$value   = '' === trim( (string) $in[ $field ] ) ? '0' : self::parse_amount( $in[ $field ], $out['currency'], $problem );
+				if ( null === $value || (float) $value < 0 ) {
+					$errors[ $field ] = 'ambiguous' === $problem ? self::ambiguous_amount() : __( 'Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout).', 'affiliate-captain' );
+					$out[ $key ]      = (int) $old( $key );
+					continue;
+				}
+				$out[ $key ] = Money::to_minor( $value, $out['currency'] );
+			}
+			if ( (int) $out['max_payout_minor'] > 0 && $out[ $key ] > (int) $out['max_payout_minor'] && ! isset( $errors[ $field ] ) ) {
+				/* translators: %s: maximum payout */
+				$errors[ $field ] = sprintf( __( 'The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid.', 'affiliate-captain' ), Money::format( (int) $out['max_payout_minor'], $out['currency'] ) );
+				$out[ $key ]      = (int) $old( $key );
+			}
+		}
 	}
 
 	/**

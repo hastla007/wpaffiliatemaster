@@ -37,7 +37,7 @@ $a11y_xpath = static function ( $html ) {
 };
 // Form field name of a key (amounts are entered as decimals; SET-AC-29 table).
 $a11y_field = static function ( $key ) {
-	return array( 'fraud_max_order_minor' => 'fraud_max_order', 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'exchange_rates' => 'fx_rows][0][rate' )[ $key ] ?? $key;
+	return array( 'fraud_max_order_minor' => 'fraud_max_order', 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'min_payout_sepa_minor' => 'min_payout_sepa', 'min_payout_bank_minor' => 'min_payout_bank', 'min_payout_manual_minor' => 'min_payout_manual', 'exchange_rates' => 'fx_rows][0][rate' )[ $key ] ?? $key;
 };
 // Broken references: aria-describedby tokens without an element of that id.
 $a11y_broken = static function ( DOMXPath $x ) {

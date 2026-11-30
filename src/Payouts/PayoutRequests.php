@@ -151,7 +151,7 @@ final class PayoutRequests {
 					return __( 'Your oldest open commission is larger than the maximum payout amount. Please contact us.', 'affiliate-captain' );
 				}
 			}
-			$min = max( 0, (int) Settings::for_affiliate( 'min_payout_minor', (int) $aff->id ) );
+			$min = max( 0, (int) \WPAffiliateCaptain\Core\Fx::min_payout( (string) Settings::get( 'currency' ), (int) $aff->id ) ); // With the minimum of the payment method (SET-AC-19a).
 			/* translators: %s: minimum */
 			return sprintf( __( 'Your approved balance is below the minimum payout of %s.', 'affiliate-captain' ), Money::format( $min, Settings::get( 'currency' ) ) );
 		}

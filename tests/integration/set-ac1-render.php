@@ -28,6 +28,7 @@ $set_new_keys += array( 'mail_logo_id' => 0, 'document_logo_id' => 0, 'document_
 $set_new_keys += array( 'default_disclosure_i18n' => '', 'promotion_guidelines_i18n' => '', 'consent_terms_label' => '', 'consent_extra_1' => '', 'consent_extra_2' => '', 'consent_extra_3' => '', 'imprint_page_id' => 0, 'min_partner_age' => 0 ); // SET-AC-17/18 (new after 0.21.0).
 $set_new_keys += array( 'statement_retention_minimum' => 0, 'small_business_limit_previous' => '', 'small_business_limit_current' => '', 'note_self_billing' => '', 'note_reverse_charge' => '', 'note_small_business' => '', 'note_private_person' => '' ); // SET-AC-03/04: empty = former behaviour (country value, built-in text; limits of old installations see Settings::all()).
 $set_new_keys += array( 'note_self_billing_i18n' => '', 'note_reverse_charge_i18n' => '', 'note_small_business_i18n' => '', 'note_private_person_i18n' => '' ); // P3-11: document notes per language (empty = built-in text of the language).
+$set_new_keys += array( 'min_payout_sepa_minor' => 0, 'min_payout_bank_minor' => 0, 'min_payout_manual_minor' => 0 ); // SET-AC-19a: 0 = only the minimum payout.
 $set_new_keys += array( 'einvoice_pdf' => 'separate' ); // SET-AC-32: ZUGFeRD / Factur-X off by default (documents unchanged).
 check( 'SET-AC-01 defaults: the 82 keys of 0.19.0 keep their order and values; new keys default to the former fixed values (S2)', array( $set_before, $set_new_keys ), array( array_diff_key( $set_now, $set_new_keys ), array_merge( $set_new_keys, array_intersect_key( $set_now, $set_new_keys ) ) ) );
 check( 'SET-AC-01 Settings::defaults() is the register', SettingsSchema::defaults(), Settings::defaults() );
@@ -60,7 +61,7 @@ foreach ( SettingsPage::tab_keys() as $set_tab => $set_keys ) {
 	$_GET  = array( 'page' => 'wpac-settings', 'tab' => $set_tab );
 	$set_r = r_render( array( SettingsPage::class, 'render' ) );
 	foreach ( $set_keys as $set_k ) {
-		$set_name = array( 'fraud_max_order_minor' => 'fraud_max_order', 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'exchange_rates' => 'fx_rows][0][rate', 'min_payout_currency' => 'fx_rows][0][min' )[ $set_k ] ?? $set_k; // Exchange rate table: SET-AC-29.
+		$set_name = array( 'fraud_max_order_minor' => 'fraud_max_order', 'min_payout_minor' => 'min_payout', 'max_payout_minor' => 'max_payout', 'min_payout_sepa_minor' => 'min_payout_sepa', 'min_payout_bank_minor' => 'min_payout_bank', 'min_payout_manual_minor' => 'min_payout_manual', 'exchange_rates' => 'fx_rows][0][rate', 'min_payout_currency' => 'fx_rows][0][min' )[ $set_k ] ?? $set_k; // Exchange rate table: SET-AC-29.
 		// Per-language texts (SET-AC-17) post one field per language: wpac[key][locale].
 		if ( ( false === strpos( $set_r[0], 'name="wpac[' . $set_name . ']"' ) && false === strpos( $set_r[0], 'name="wpac[' . $set_name . '][' ) ) || false === strpos( $set_r[0], esc_html( SettingsSchema::label( $set_k ) ) ) ) {
 			$set_not_shown[] = $set_tab . ':' . $set_k;
@@ -75,7 +76,7 @@ check( 'SET-AC-25 a field without its own text on the page shows the register he
 // Stored values keep their meaning: saving the stored settings again changes nothing.
 $set_all   = Settings::all();
 $set_clean = Settings::sanitize( $set_all, $set_err );
-$set_skip  = array( 'monitor_token' => 1, 'min_payout_minor' => 1, 'max_payout_minor' => 1, 'fraud_max_order_minor' => 1 ); // Entered as token / decimal amount.
+$set_skip  = array( 'monitor_token' => 1, 'min_payout_minor' => 1, 'max_payout_minor' => 1, 'min_payout_sepa_minor' => 1, 'min_payout_bank_minor' => 1, 'min_payout_manual_minor' => 1, 'fraud_max_order_minor' => 1 ); // Entered as token / decimal amount.
 check( 'SET-AC-01 stored settings sanitize to themselves (no error, no change)', array( array(), array() ), array( $set_err, array_keys( array_diff_assoc( array_map( 'strval', array_diff_key( $set_clean, $set_skip ) ), array_map( 'strval', array_diff_key( $set_all, $set_skip ) ) ) ) ) );
 
 // Filter wpac_settings_schema: add-on fields need their own option; core keys stay untouched.

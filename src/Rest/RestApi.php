@@ -851,7 +851,7 @@ final class RestApi {
 				},
 				PayoutRequests::available_all( (int) $aff->id )
 			),
-			'min_payout_minor'  => max( 0, (int) Settings::for_affiliate( 'min_payout_minor', (int) $aff->id ) ),
+			'min_payout_minor'  => max( 0, (int) \WPAffiliateCaptain\Core\Fx::min_payout( (string) Settings::get( 'currency' ), (int) $aff->id ) ), // Incl. the payment method minimum (SET-AC-19a).
 			'codes'             => array_values(
 				array_map(
 					static function ( $c ) {
