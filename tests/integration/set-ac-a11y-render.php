@@ -152,6 +152,23 @@ $a11y_x = $a11y_xpath( $a11y_render( 'tracking' )[0] );
 check( 'SET-AC-25 errors are shown once: the next render has no aria-invalid and the add-on group only its description', array( 0, 'wpac-addon-desc-a11y_demo' ), array( $a11y_x->query( '//*[@aria-invalid]' )->length, $a11y_attr( '//fieldset[@class="wpac-addon-field"]', 'aria-describedby' ) ) );
 remove_filter( 'wpac_settings_rows', $a11y_row, 10 );
 
+// NP-7 (contract 1.13.0): label_for makes the row title the label of the add-on's main control.
+$a11y_lf = static function ( $rows, $tab ) {
+	if ( 'tracking' === $tab ) {
+		$rows[] = array( 'id' => 'np_lf', 'tab' => 'tracking', 'title' => 'Webhook address', 'label_for' => 'pro-webhook"><x', 'render' => static function () { echo '<input type="url" id="pro-webhookx" name="pro_webhook">'; } );
+		$rows[] = array( 'id' => 'np_nolf', 'tab' => 'tracking', 'title' => 'Plain row', 'render' => static function () { echo '<input type="text" name="pro_plain">'; } );
+	}
+	return $rows;
+};
+add_filter( 'wpac_settings_rows', $a11y_lf, 10, 2 );
+$a11y_x = $a11y_xpath( $a11y_render( 'tracking' )[0] );
+remove_filter( 'wpac_settings_rows', $a11y_lf, 10 );
+check(
+	'NP-7 add-on row with label_for: title is <label for> of the control (id cleaned), the control is found; row without label_for unchanged (plain title)',
+	array( 'pro-webhookx', 'Webhook address', 1, 0, 'Plain row' ),
+	array( $a11y_attr( '//th/label[text()="Webhook address"]', 'for' ), trim( (string) $a11y_x->query( '//th/label[@for="pro-webhookx"]' )->item( 0 )->textContent ), $a11y_x->query( '//input[@id="pro-webhookx"]' )->length, $a11y_x->query( '//th[normalize-space(.)="Plain row"]/label' )->length, trim( (string) $a11y_x->query( '//th[normalize-space(.)="Plain row"]' )->item( 0 )->textContent ) )
+);
+
 // Checkbox error (last payout method) is shown and linked at the checkbox.
 Admin::keep_form( 'settings', array( 'values' => array( 'payout_method_sepa' => '' ), 'errors' => array( 'payout_method_sepa' => 'At least one payout method must stay on.' ) ) );
 $a11y_x = $a11y_xpath( $a11y_render( 'payouts' )[0] );
