@@ -53,6 +53,9 @@ final class Capabilities {
 		if ( function_exists( 'did_action' ) && ! did_action( 'init' ) && ! doing_action( 'init' ) ) {
 			return; // Too early for translations (WordPress 6.7+ notice); init follows.
 		}
+		if ( ! self::role_names_needed() ) {
+			return;
+		}
 		$name = __( 'Tax advisor (Affiliate Captain, read only)', 'affiliate-captain' );
 		if ( isset( $roles->role_names[ self::TAX_ADVISOR_ROLE ] ) ) {
 			$roles->role_names[ self::TAX_ADVISOR_ROLE ] = $name;
@@ -60,6 +63,20 @@ final class Capabilities {
 		if ( isset( $roles->roles[ self::TAX_ADVISOR_ROLE ] ) && is_array( $roles->roles[ self::TAX_ADVISOR_ROLE ] ) ) {
 			$roles->roles[ self::TAX_ADVISOR_ROLE ]['name'] = $name;
 		}
+	}
+
+	/**
+	 * Whether this request may show role names: admin screens (user list, profile, role dropdowns)
+	 * and WP-CLI. Elsewhere (front end, guests) only when the text domain is loaded anyway, so the
+	 * translation file is not loaded on every request just for the role name (AU-13).
+	 *
+	 * @return bool
+	 */
+	private static function role_names_needed() {
+		if ( ( function_exists( 'is_admin' ) && is_admin() ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return true;
+		}
+		return ! function_exists( 'is_textdomain_loaded' ) || is_textdomain_loaded( 'affiliate-captain' );
 	}
 
 	/**

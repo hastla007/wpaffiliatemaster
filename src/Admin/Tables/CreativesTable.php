@@ -86,6 +86,11 @@ final class CreativesTable extends \WP_List_Table {
 		if ( $attachments && function_exists( '_prime_post_caches' ) ) {
 			_prime_post_caches( $attachments, false, true );
 		}
+		// Same for the approving users (AU-16).
+		$approvers = array_values( array_unique( array_filter( array_map( 'intval', wp_list_pluck( $rows, 'approved_by' ) ) ) ) );
+		if ( $approvers && function_exists( 'cache_users' ) ) {
+			cache_users( $approvers );
+		}
 		$hidden                = function_exists( 'get_hidden_columns' ) && $this->screen ? get_hidden_columns( $this->screen ) : array();
 		$this->_column_headers = array( $this->get_columns(), $hidden, $this->get_sortable_columns(), 'title' );
 		$this->set_pagination_args(

@@ -1244,17 +1244,20 @@ final class Portal {
 		}
 		$days = (int) Settings::for_affiliate( 'cookie_days', (int) $aff->id );
 		/* translators: %d: days */
-		$out[ __( 'Referral valid for', 'affiliate-captain' ) ] = sprintf( _n( '%d day after the click', '%d days after the click', $days, 'affiliate-captain' ), $days );
+		$valid = _n( '%d day after the click', '%d days after the click', $days, 'affiliate-captain' );
+		$out[ __( 'Referral valid for', 'affiliate-captain' ) ] = sprintf( $valid, $days );
 		$hold = max( 0, (int) Settings::for_affiliate( 'hold_days', (int) $aff->id ) );
-		/* translators: %d: days */
 		if ( 'manual' === (string) Settings::get( 'approval_mode' ) ) {
 			// Release only by hand (P2-04): no promise of an automatic approval.
 			/* translators: %d: days */
-			$out[ __( 'Hold period', 'affiliate-captain' ) ] = $hold > 0 ? sprintf( _n( '%d day (returns and cancellations), then we review and approve the commission', '%d days (returns and cancellations), then we review and approve the commission', $hold, 'affiliate-captain' ), $hold ) : __( 'None – we review and approve each commission', 'affiliate-captain' );
+			$held = _n( '%d day (returns and cancellations), then we review and approve the commission', '%d days (returns and cancellations), then we review and approve the commission', $hold, 'affiliate-captain' );
+			$none = __( 'None – we review and approve each commission', 'affiliate-captain' );
 		} else {
 			/* translators: %d: days */
-			$out[ __( 'Hold period', 'affiliate-captain' ) ] = $hold > 0 ? sprintf( _n( '%d day (returns and cancellations), then the commission is approved', '%d days (returns and cancellations), then the commission is approved', $hold, 'affiliate-captain' ), $hold ) : __( 'None – commissions are approved right away', 'affiliate-captain' );
+			$held = _n( '%d day (returns and cancellations), then the commission is approved', '%d days (returns and cancellations), then the commission is approved', $hold, 'affiliate-captain' );
+			$none = __( 'None – commissions are approved right away', 'affiliate-captain' );
 		}
+		$out[ __( 'Hold period', 'affiliate-captain' ) ] = $hold > 0 ? sprintf( $held, $hold ) : $none;
 		$group = (int) $aff->group_id ? \WPAffiliateCaptain\Affiliates\Groups::find( (int) $aff->group_id ) : null;
 		if ( $group ) {
 			$out[ __( 'Partner group', 'affiliate-captain' ) ] = (string) $group->name;
@@ -1276,7 +1279,8 @@ final class Portal {
 		$max = max( 0, (int) Settings::for_affiliate( 'max_payout_minor', (int) $aff->id ) );
 		if ( $max > 0 ) {
 			/* translators: %s: amount */
-			$out[ __( 'Maximum per payout', 'affiliate-captain' ) ] = sprintf( __( '%s – a higher balance is paid with the next payouts', 'affiliate-captain' ), Money::format( $max, (string) Settings::get( 'currency' ) ) );
+			$rest = __( '%s – a higher balance is paid with the next payouts', 'affiliate-captain' );
+			$out[ __( 'Maximum per payout', 'affiliate-captain' ) ] = sprintf( $rest, Money::format( $max, (string) Settings::get( 'currency' ) ) );
 		}
 		$schedule = \WPAffiliateCaptain\Payouts\PayoutReminder::partner_text();
 		if ( '' !== $schedule ) {
@@ -1862,7 +1866,8 @@ final class Portal {
 	 */
 	private static function link_snippet( $link, $label ) {
 		/* translators: %s: label of the link, e.g. "Your partner link" */
-		return '<details class="wpac-snippet"><summary>' . esc_html__( 'HTML text link (marked rel="sponsored")', 'affiliate-captain' ) . '</summary>' . self::copy_field( self::text_link_code( $link ), sprintf( __( 'HTML text link: %s', 'affiliate-captain' ), $label ), true ) . '</details>';
+		$field = sprintf( __( 'HTML text link: %s', 'affiliate-captain' ), $label );
+		return '<details class="wpac-snippet"><summary>' . esc_html__( 'HTML text link (marked rel="sponsored")', 'affiliate-captain' ) . '</summary>' . self::copy_field( self::text_link_code( $link ), $field, true ) . '</details>';
 	}
 
 	/**

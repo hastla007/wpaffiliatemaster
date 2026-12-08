@@ -39,10 +39,37 @@ $np_csv0 = $np_rows();
 $np_lbl  = static function ( $label, $c ) use ( $np_id ) {
 	return (int) $c->id === (int) $np_id ? '<b>Team commission</b> from your team' : $label;
 };
+// AU-08: the same label in REST /me/commissions (RestApi::commission_data( $c, false )), the
+// filter runs once per row; the admin view keeps the internal reason.
+$np_rest  = new ReflectionMethod( WPAffiliateCaptain\Rest\RestApi::class, 'commission_data' );
+$np_rest->setAccessible( true );
+$np_row   = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . t( 'commissions' ) . ' WHERE id = %d', (int) $np_id ) );
+$np_calls = 0;
+$np_count = static function ( $label ) use ( &$np_calls ) {
+	++$np_calls;
+	return $label;
+};
+add_filter( 'wpac_partner_entry_label', $np_count, 5 );
+$np_api0 = $np_rest->invoke( null, $np_row, false );
 add_filter( 'wpac_partner_entry_label', $np_lbl, 10, 2 );
 $np_own  = r_render( array( Portal::class, 'render' ) );
 $np_csv1 = $np_rows();
+$np_calls = 0;
+$np_api1  = $np_rest->invoke( null, $np_row, false );
+$np_calls1 = $np_calls;
+$np_adm   = $np_rest->invoke( null, $np_row, true );
 remove_filter( 'wpac_partner_entry_label', $np_lbl, 10 );
+remove_filter( 'wpac_partner_entry_label', $np_count, 5 );
+check(
+	'AU-08 REST /me/commissions: without filter the kind label, with filter the add-on label without HTML, never the internal reason; filter once per row; admin sees the reason',
+	array( true, 'Team commission from your team', 1, 'intern: Team-Provision Bestellung 4711 von Partner 12' ),
+	array(
+		'Manual booking' === $np_api0['description'],
+		$np_api1['description'],
+		$np_calls1,
+		$np_adm['description'],
+	)
+);
 check(
 	'NP-2 booking label: without filter the kind label, never the internal reason; with filter the add-on label (HTML removed) in table and CSV',
 	array( true, false, false, true, true, false, true ),

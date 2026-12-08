@@ -84,7 +84,12 @@ final class AuditTable extends \WP_List_Table {
 				'sort'    => sanitize_key( Admin::get( 'order' ) ),
 			)
 		);
-		$this->items           = $rows;
+		$this->items = $rows;
+		// Load the actors of this page in one query, not one get_userdata() per row (AU-16).
+		$actors = array_values( array_unique( array_filter( array_map( 'intval', wp_list_pluck( $rows, 'actor_id' ) ) ) ) );
+		if ( $actors && function_exists( 'cache_users' ) ) {
+			cache_users( $actors );
+		}
 		$hidden                = function_exists( 'get_hidden_columns' ) && $this->screen ? get_hidden_columns( $this->screen ) : array();
 		$this->_column_headers = array( $this->get_columns(), $hidden, $this->get_sortable_columns(), 'created_at' );
 		$this->set_pagination_args(

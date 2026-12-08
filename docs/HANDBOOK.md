@@ -441,7 +441,7 @@ Settings → Fraud & abuse: maximum orders per partner in 24 hours, maximum orde
 - **Network activation** sets up every site in batches (large networks finish in the background); new sites are set up automatically.
 - Every site has its own tables, settings, partners, payouts and credit note numbers. Partners of one site are not partners of another.
 - Deleting a site drops its tables – except the booking records (partners, commissions, payouts, accounts, audit log, terms acceptances) while a credit note is within the statutory retention period: they stay in the database, the site's credit notes are moved to `wp-content/uploads/wpac-retained/site-<id>/` (with `WPAC_STATEMENT_DIR` they stay in its `site-<id>` folder), and the daily maintenance deletes both once the period has ended. Deactivating or deleting the plugin works per site.
-- WP-CLI commands work on one site (`--url=…`); `--network` runs `status`, `health`, `upgrade`, `jobs`, `cron` and `verify` on every site where the plugin is active.
+- WP-CLI commands work on one site (`--url=…`); `--network` runs `status`, `health`, `upgrade`, `jobs`, `cron`, `verify` and `statements` (`sweep`, `migrate`, `test`) on every site where the plugin is active.
 - A deleted WordPress user is disconnected from the partner automatically (also when removed from a site); the partner page offers "Disconnect WordPress user" as well.
 - With `WPAC_STATEMENT_DIR` all sites use the folder you define; use a folder per network that only holds credit notes, back it up, and never clean it manually.
 - Capabilities are granted to the administrators of each site; super admins have them everywhere.
@@ -485,7 +485,11 @@ Nothing is deleted: groups, rules, plans and templates of the site that are not 
 | `wp wpac statements sweep [--budget=<seconds>] [--full]` | delete this server's local copies of credit notes deleted after the retention period (run it on every app server without shared storage, section 1; not needed with object storage) |
 | `wp wpac statements migrate --to=s3 [--dry-run]` | copy the local documents of this server to the object storage (verified by SHA-256, then removed locally) |
 | `wp wpac statements test` | write, read and delete a probe file in the active document store |
-| `… --network` | `status`, `health`, `upgrade`, `jobs`, `cron`, `verify` and `statements sweep` on every site of the network |
+| `… --network` | `status`, `health`, `upgrade`, `jobs`, `cron`, `verify` and `statements sweep\|migrate\|test` on every site of the network |
+| `wp wpac setting list [--tab=<tab>] [--format=table\|json\|csv] [--with-private]` | list the settings with key, tab, value and default; private values (bank details, addresses, tax numbers, e-mail addresses) show as "(set)" unless `--with-private` |
+| `wp wpac setting get <key> [--with-private]` | show one setting (private values only with `--with-private`) |
+| `wp wpac setting set <key> <value> [--confirm=<word>]` | change one setting, checked like on the settings page (amounts in minor units, e.g. 5000 = 50.00); switching on `delete_on_uninstall` needs `--confirm=DELETE` (or `LÖSCHEN`/`LOESCHEN`); secret values only on the settings page |
+| `wp wpac setting reset [<key>] [--tab=<tab>] [--all] [--dry-run]` | reset one key, a tab or all tabs to the defaults (program currency, number prefixes and chosen pages only when named as a key; private, secret and local values never); `--dry-run` only shows the changes |
 | `wp wpac setting profile [<code>] [--yes]` | list the country profiles, show the changes of one (old → new) and apply them with `--yes` |
 | `wp wpac setting export [--with-private] [--sections=<list>]` | export the settings as JSON; `--sections=groups,rules,tiers,mail_templates` (or `all`) adds the sections (since plugin 0.22.0) |
 | `wp wpac setting import <file> [--dry-run] [--sections=<list>]` | import a settings export; shows new, changed and rejected items of each section; `--sections` imports only these sections of the file |

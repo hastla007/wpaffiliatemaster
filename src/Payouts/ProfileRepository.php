@@ -483,8 +483,11 @@ final class ProfileRepository {
 		} elseif ( is_array( $spec ) ) {
 			list( $min, $max ) = array_map( 'intval', $spec );
 			$ok                = (bool) preg_match( '/^\d{' . $min . ',' . $max . '}$/', $code ) && ( empty( $rule['aba'] ) || self::aba_ok( $code ) );
+			/* translators: %d: number of digits */
+			$exact = _n( '%d digit', '%d digits', $min, 'affiliate-captain' );
 			/* translators: 1: minimum, 2: maximum number of digits */
-			$hint = $min === $max ? sprintf( _n( '%d digit', '%d digits', $min, 'affiliate-captain' ), $min ) : sprintf( __( '%1$d to %2$d digits', 'affiliate-captain' ), $min, $max );
+			$range = __( '%1$d to %2$d digits', 'affiliate-captain' );
+			$hint  = $min === $max ? sprintf( $exact, $min ) : sprintf( $range, $min, $max );
 		} else {
 			$ok   = (bool) preg_match( '/^[A-Z0-9]{1,20}$/', $code );
 			$hint = __( 'up to 20 letters or digits', 'affiliate-captain' );

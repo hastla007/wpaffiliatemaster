@@ -193,6 +193,15 @@ $GLOBALS['g1i_site_options']['wpac_retained_sites'] = array(
 );
 delete_option( 'wpac_retained_after_uninstall' ); // The main site kept nothing: earlier "No retained data".
 $wpdb->query( "INSERT INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( 'wpac_bank_pending_3', 'a:0:{}', 'off' ), ( 'wpac_access_changed_3', '1', 'off' )" );
+// AU-09: the currency of the small business limits belongs to the settings.
+update_option( 'wpac_small_business_currency', 'EUR', false );
+// The stand-in update_option() keeps options in memory only: copy them into the options table, so
+// the uninstall's LIKE deletes see them as on a real site.
+$g1i_before = preg_grep( '/^wpac_/', array_keys( $GLOBALS['test_options'] ) );
+foreach ( $g1i_before as $g1i_k ) {
+	$g1i_v = $GLOBALS['test_options'][ $g1i_k ];
+	$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", $g1i_k, is_scalar( $g1i_v ) ? (string) $g1i_v : serialize( $g1i_v ) ) );
+}
 
 try {
 	include WPAC_DIR . 'tools/purge-retained.php';
@@ -227,6 +236,12 @@ g1i(
 	$wpdb->get_col( "SELECT hook FROM {$pre}actionscheduler_actions ORDER BY action_id" )
 );
 g1i( 'R14-S1 uninstall removes held bank changes and access marks', array( false, false ), array( (bool) $wpdb->get_var( "SELECT 1 FROM {$wpdb->options} WHERE option_name LIKE 'wpac\\_bank\\_pending\\_%'" ), (bool) $wpdb->get_var( "SELECT 1 FROM {$wpdb->options} WHERE option_name LIKE 'wpac\\_access\\_changed\\_%'" ) ) );
+// AU-09: no wpac_ option is left after deleting all data, except the ones kept on purpose.
+g1i(
+	'AU-09 uninstall leaves no wpac_ option but the deliberately kept ones',
+	array(),
+	array_values( array_unique( array_merge( array_diff( preg_grep( '/^wpac_/', array_keys( $GLOBALS['test_options'] ) ), $g1i_before ), $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'wpac\\_%' ORDER BY option_name" ) ) ) )
+);
 
 // Clean up.
 foreach ( array( '8_wpac_payouts', '8_wpac_affiliates', '10_wpac_affiliates', '10_options', 'wc_orders_meta', 'actionscheduler_actions', 'actionscheduler_groups' ) as $t ) {
