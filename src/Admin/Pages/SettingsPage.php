@@ -135,7 +135,7 @@ final class SettingsPage {
 				$errors[ sanitize_key( $field ) ] = wp_strip_all_tags( (string) $message );
 			}
 		}
-		$labels = self::field_labels();
+		$labels = self::summary_labels( $tab );
 		if ( $errors ) {
 			// Show the rejected input again, with the message next to the field.
 			$values = array();
@@ -577,6 +577,25 @@ final class SettingsPage {
 		$labels['max_payout']      = $labels['max_payout_minor'];
 		foreach ( array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' ) as $field ) {
 			$labels[ $field ] = $labels[ $field . '_minor' ];
+		}
+		return $labels;
+	}
+
+	/**
+	 * Labels for the summary lines after saving: core field labels, plus the row titles of the add-on
+	 * fields of this tab (keyed by their row id), so a rejected add-on value is named by its title.
+	 *
+	 * @param string $tab Tab key.
+	 * @return string[] Field name => label.
+	 */
+	public static function summary_labels( $tab ) {
+		$labels = self::field_labels();
+		foreach ( \WPAffiliateCaptain\Admin\AddonHints::rows( (string) $tab )['fields'] as $row ) {
+			$key   = sanitize_key( $row['id'] );
+			$title = trim( wp_strip_all_tags( (string) $row['title'] ) );
+			if ( '' !== $key && '' !== $title && ! isset( $labels[ $key ] ) ) {
+				$labels[ $key ] = $title;
+			}
 		}
 		return $labels;
 	}
