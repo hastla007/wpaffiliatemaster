@@ -311,10 +311,12 @@ final class Fx {
 	 * @param string $currency     Currency.
 	 * @param int    $affiliate_id Partner (0 = none; with a partner the minimum passes the filter
 	 *                             wpac_setting with the partner's program).
+	 * @param string|null $method  Payment method of the partner when already known (sepa|bank|manual;
+	 *                             null = read from the stored profile when needed).
 	 * @return int|null
 	 */
-	public static function min_payout( $currency, $affiliate_id = 0 ) {
-		$info = self::min_payout_info( $currency, (int) $affiliate_id > 0 ? array( 'affiliate_id' => (int) $affiliate_id ) : array() );
+	public static function min_payout( $currency, $affiliate_id = 0, $method = null ) {
+		$info = self::min_payout_info( $currency, (int) $affiliate_id > 0 ? array( 'affiliate_id' => (int) $affiliate_id ) : array(), $method );
 		return $info['minor'];
 	}
 
@@ -373,19 +375,22 @@ final class Fx {
 	 * per-currency minimums of the settings (they belong to the default program) are not used for
 	 * it – its minimum is converted instead.
 	 *
-	 * @param string $currency Currency.
-	 * @param array  $context  Context of wpac_setting (empty = the stored settings).
+	 * @param string      $currency Currency.
+	 * @param array       $context  Context of wpac_setting (empty = the stored settings).
+	 * @param string|null $method   Payment method of the partner when already known (null = read
+	 *                              from the stored profile when needed; AU-12: callers with many
+	 *                              partners load the profiles once).
 	 * @return array { minor: int|null, source: 'program'|'currency'|'converted'|'method'|'none' }
 	 */
-	public static function min_payout_info( $currency, array $context = array() ) {
+	public static function min_payout_info( $currency, array $context = array(), $method = null ) {
 		$info = self::base_min_payout_info( $currency, $context );
 		// SET-AC-19a: own minimum of the partner's payment method – the higher value applies (owner
 		// decision 30.11.2026); the method stored now counts (at the payout run, not the request).
 		if ( null !== $info['minor'] && ! empty( $context['affiliate_id'] ) ) {
-			$method = self::method_minimum( (int) $context['affiliate_id'], $currency, $context );
-			if ( null !== $method && $method > (int) $info['minor'] ) {
+			$own = self::method_minimum( (int) $context['affiliate_id'], $currency, $context, $method );
+			if ( null !== $own && $own > (int) $info['minor'] ) {
 				return array(
-					'minor'  => $method,
+					'minor'  => $own,
 					'source' => 'method',
 				);
 			}
@@ -397,12 +402,13 @@ final class Fx {
 	 * Own minimum payout of a partner's payment method (SET-AC-19a), converted from the program
 	 * currency like the maximum payout.
 	 *
-	 * @param int    $affiliate_id Partner.
-	 * @param string $currency     Currency of the payout.
-	 * @param array  $context      Context of wpac_setting.
+	 * @param int         $affiliate_id Partner.
+	 * @param string      $currency     Currency of the payout.
+	 * @param array       $context      Context of wpac_setting.
+	 * @param string|null $method       Payment method when already known (null = from the stored profile).
 	 * @return int|null Null when none is set (0) or it cannot be converted.
 	 */
-	public static function method_minimum( $affiliate_id, $currency, array $context = array() ) {
+	public static function method_minimum( $affiliate_id, $currency, array $context = array(), $method = null ) {
 		$keys    = array(
 			\WPAffiliateCaptain\Payouts\ProfileRepository::METHOD_SEPA   => 'min_payout_sepa_minor',
 			\WPAffiliateCaptain\Payouts\ProfileRepository::METHOD_BANK   => 'min_payout_bank_minor',
@@ -415,7 +421,9 @@ final class Fx {
 		if ( 0 === $set && ( ! function_exists( 'has_filter' ) || false === has_filter( 'wpac_setting' ) ) ) {
 			return null; // None set (the usual case): no profile is loaded, e.g. for every partner of a payout run.
 		}
-		$method  = \WPAffiliateCaptain\Payouts\ProfileRepository::method( \WPAffiliateCaptain\Payouts\ProfileRepository::get( (int) $affiliate_id ) );
+		if ( null === $method ) {
+			$method = \WPAffiliateCaptain\Payouts\ProfileRepository::method( \WPAffiliateCaptain\Payouts\ProfileRepository::get( (int) $affiliate_id ) );
+		}
 		$context = $context ? $context : array( 'affiliate_id' => (int) $affiliate_id );
 		$minimum = isset( $keys[ $method ] ) ? max( 0, (int) Settings::get( $keys[ $method ], $context ) ) : 0;
 		if ( $minimum <= 0 ) {
