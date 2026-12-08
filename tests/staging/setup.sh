@@ -7,6 +7,17 @@
 #   anything else       passed to wp-cli, e.g. "wp wpac health" or "plugin list"
 set -eu
 
+# Activate the plugin in the CLI context and fail loudly if it stays inactive (WP-CLI 3.0 runs
+# activations in the admin context, where a pending redirect can end the process with exit 0).
+activate_affiliate_captain() {
+	wp transient delete _wc_activation_redirect >/dev/null 2>&1 || true
+	wp plugin activate affiliate-captain --context=cli
+	if ! wp plugin is-active affiliate-captain; then
+		echo "ERROR: affiliate-captain is not active after activation." >&2
+		exit 1
+	fi
+}
+
 PLUGIN_DIR=wp-content/plugins/affiliate-captain
 CHECKOUT=/opt/affiliate-captain
 
@@ -63,6 +74,9 @@ install)
 			wp plugin install woocommerce --activate || true
 		fi
 		if wp plugin is-active woocommerce; then
+			# WP-CLI 3.0 activates plugins in the admin context: WooCommerce's first-activation
+			# redirect would end the next activation silently (exit 0, plugin stays inactive).
+			wp transient delete _wc_activation_redirect || true
 			wp language plugin install woocommerce de_DE || true
 			# Shop in Germany, EUR; cash on delivery (order "processing" at once) and bank
 			# transfer (order "on hold" until it is marked as paid).
@@ -89,7 +103,7 @@ install)
 			use_checkout
 		fi
 	fi
-	wp plugin activate affiliate-captain
+	activate_affiliate_captain
 	wp plugin list --fields=name,status,version
 	echo
 	echo "Ready: $WPAC_URL/wp-admin/  (admin / admin)   Mail: $WPAC_MAIL_URL"
@@ -105,7 +119,7 @@ update-to-checkout)
 use-release)
 	wait_for_wordpress
 	use_release
-	wp plugin activate affiliate-captain
+	activate_affiliate_captain
 	wp plugin list --fields=name,status,version
 	;;
 wp)
