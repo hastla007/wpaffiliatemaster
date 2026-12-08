@@ -169,6 +169,25 @@ check(
 	array( $a11y_attr( '//th/label[text()="Webhook address"]', 'for' ), trim( (string) $a11y_x->query( '//th/label[@for="pro-webhookx"]' )->item( 0 )->textContent ), $a11y_x->query( '//input[@id="pro-webhookx"]' )->length, $a11y_x->query( '//th[normalize-space(.)="Plain row"]/label' )->length, trim( (string) $a11y_x->query( '//th[normalize-space(.)="Plain row"]' )->item( 0 )->textContent ) )
 );
 
+// Summary line after saving names add-on fields by their row title, not by the row id (captain-pro hint).
+$a11y_sl = static function ( $rows, $tab ) {
+	if ( 'tracking' === $tab ) {
+		$rows[] = array( 'id' => 'np_sum', 'tab' => 'tracking', 'title' => 'Webhook <b>address</b>', 'render' => static function () {} );
+		$rows[] = array( 'id' => 'cookie_days', 'tab' => 'tracking', 'title' => 'Shadow', 'render' => static function () {} );
+		$rows[] = array( 'id' => 'np_note', 'tab' => 'tracking', 'title' => 'Note only' );
+	}
+	return $rows;
+};
+add_filter( 'wpac_settings_rows', $a11y_sl, 10, 2 );
+$a11y_l = SettingsPage::summary_labels( 'tracking' );
+$a11y_o = SettingsPage::summary_labels( 'emails' );
+remove_filter( 'wpac_settings_rows', $a11y_sl, 10 );
+check(
+	'summary labels: add-on field row title (tags stripped) instead of its id; a core label is not overwritten; notes and other tabs get no label',
+	array( 'Webhook address', true, false, false ),
+	array( $a11y_l['np_sum'] ?? '', ( $a11y_l['cookie_days'] ?? '' ) === ( SettingsPage::setting_labels()['cookie_days'] ?? '' ), isset( $a11y_l['np_note'] ), isset( $a11y_o['np_sum'] ) )
+);
+
 // Checkbox error (last payout method) is shown and linked at the checkbox.
 Admin::keep_form( 'settings', array( 'values' => array( 'payout_method_sepa' => '' ), 'errors' => array( 'payout_method_sepa' => 'At least one payout method must stay on.' ) ) );
 $a11y_x = $a11y_xpath( $a11y_render( 'payouts' )[0] );
