@@ -2094,26 +2094,42 @@ final class Ledger {
 	 * order was shipped/completed). Only shortens a longer hold (the placeholder "until the
 	 * order is completed"); never releases earlier than hold_until() for that date.
 	 *
+	 * The filter wpac_hold_until gets the same sale as at the first booking (contract 1.14.0): its
+	 * items and paid_at (payment date) when the caller passes the sale, plus hold_start =
+	 * 'completed' and completed_at (start of the new hold period), so a connector can tell a
+	 * restart from the first booking.
+	 *
 	 * @param string $source   Source.
 	 * @param string $order_id Order.
 	 * @param int    $from     Timestamp the hold period starts.
+	 * @param array  $sale     Optional normalized sale of the order (items, paid_at, …).
 	 * @return int Rows changed.
 	 */
-	public static function restart_hold( $source, $order_id, $from ) {
+	public static function restart_hold( $source, $order_id, $from, array $sale = array() ) {
 		global $wpdb;
 		$t = Db::table( 'commissions' );
 		// The partner of the order (one attribution per order): its program may have its own hold days.
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$aff  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT affiliate_id FROM {$t} WHERE source = %s AND source_order_id = %s AND status IN ('pending','review') ORDER BY id ASC LIMIT 1", (string) $source, (string) $order_id ) );
-		$hold = self::hold_until(
+		$started = gmdate( 'Y-m-d H:i:s', (int) $from );
+		$sale    = array_merge(
 			array(
-				'source'     => (string) $source,
-				'order_id'   => (string) $order_id,
-				'paid_at'    => gmdate( 'Y-m-d H:i:s', (int) $from ),
+				'paid_at'    => $started,
 				'hold_until' => '',
+				'items'      => array(),
 			),
-			$aff
+			$sale,
+			array(
+				'source'       => (string) $source,
+				'order_id'     => (string) $order_id,
+				'hold_start'   => 'completed',
+				'completed_at' => $started,
+			)
 		);
+		if ( ! is_array( $sale['items'] ) ) {
+			$sale['items'] = array();
+		}
+		$hold = self::hold_until( $sale, $aff );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET hold_until = %s, updated_at = %s WHERE source = %s AND source_order_id = %s AND status IN ('pending','review') AND hold_until > %s", Db::now( $hold ), Db::now(), (string) $source, (string) $order_id, Db::now( $hold ) ) );
 	}
@@ -2384,7 +2400,9 @@ final class Ledger {
 	 * @return int
 	 */
 	public static function hold_until( array $sale, $affiliate_id = 0 ) {
-		$paid = $sale['paid_at'] ? strtotime( $sale['paid_at'] . ' UTC' ) : time();
+		// A restart (restart_hold()) counts the hold days from completed_at; paid_at stays the payment date.
+		$start = ! empty( $sale['completed_at'] ) ? $sale['completed_at'] : ( isset( $sale['paid_at'] ) ? $sale['paid_at'] : '' );
+		$paid  = $start ? strtotime( $start . ' UTC' ) : time();
 		$hold = $paid + DAY_IN_SECONDS * max( 0, (int) Settings::for_affiliate( 'hold_days', (int) $affiliate_id ) );
 		if ( ! empty( $sale['hold_until'] ) ) {
 			$hold = max( $hold, (int) strtotime( $sale['hold_until'] . ' UTC' ) );

@@ -2,7 +2,7 @@
 Contributors: wpaffiliatecaptain
 Tags: affiliate, partner program, referral, commission, woocommerce
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.5
 Stable tag: 0.22.0
 License: GPLv2 or later
