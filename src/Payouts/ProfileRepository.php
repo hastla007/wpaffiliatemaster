@@ -549,9 +549,69 @@ final class ProfileRepository {
 	 */
 	public static function get( $affiliate_id ) {
 		global $wpdb;
+		if ( null !== self::$preloaded && array_key_exists( (int) $affiliate_id, self::$preloaded ) ) {
+			return self::$preloaded[ (int) $affiliate_id ];
+		}
 		$t = Db::table( 'payout_profiles' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE affiliate_id = %d", $affiliate_id ) );
+	}
+
+	/**
+	 * Profiles loaded for one read-only pass (preload()): affiliate ID => row or null.
+	 *
+	 * @var array|null
+	 */
+	private static $preloaded = null;
+
+	/**
+	 * Load the profiles of several partners for one read-only pass (AU-12, e.g. the payout run
+	 * preview): get() answers them from memory until release(). Never around code that saves
+	 * profiles.
+	 *
+	 * @param int[] $affiliate_ids Partners.
+	 * @return array|null Previous state, for release().
+	 */
+	public static function preload( array $affiliate_ids ) {
+		$previous = self::$preloaded;
+		$rows     = self::get_many( $affiliate_ids );
+		$loaded   = null === $previous ? array() : $previous;
+		foreach ( array_map( 'intval', $affiliate_ids ) as $id ) {
+			$loaded[ $id ] = isset( $rows[ $id ] ) ? $rows[ $id ] : null;
+		}
+		self::$preloaded = $loaded;
+		return $previous;
+	}
+
+	/**
+	 * End a pass started with preload().
+	 *
+	 * @param array|null $previous Return value of preload().
+	 */
+	public static function release( $previous ) {
+		self::$preloaded = is_array( $previous ) ? $previous : null;
+	}
+
+	/**
+	 * Profile rows of several partners in one query (AU-12: payout runs instead of one get() per
+	 * partner).
+	 *
+	 * @param int[] $affiliate_ids Partners.
+	 * @return array affiliate ID => profile row (partners without a profile are missing)
+	 */
+	public static function get_many( array $affiliate_ids ) {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $affiliate_ids ) ) ) );
+		$out = array();
+		$t   = Db::table( 'payout_profiles' );
+		foreach ( array_chunk( $ids, 500 ) as $chunk ) {
+			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE affiliate_id IN ({$in})", $chunk ) ) as $row ) {
+				$out[ (int) $row->affiliate_id ] = $row;
+			}
+		}
+		return $out;
 	}
 
 	/**
