@@ -399,6 +399,7 @@ msgid_plural "%d days"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: number of partners
 #: src/Admin/Pages/AffiliatesPage.php
 msgid "This partner recruited %d partner."
 msgid_plural "This partner recruited %d partners."
@@ -920,7 +921,6 @@ msgstr ""
 msgid "Open recruiting partner"
 msgstr ""
 
-#. translators: %d: number of partners
 #: src/Admin/Pages/AffiliatesPage.php
 msgid "The partner whose referral link this partner registered through. Stored for add-ons (e.g. sub-affiliate programs); the free plugin pays no commission for it."
 msgstr ""
@@ -1463,6 +1463,11 @@ msgstr ""
 #. translators: 1: currency, 2: balance
 #: src/Admin/Pages/AffiliatesPage.php
 msgid "Account %1$s – balance %2$s"
+msgstr ""
+
+#. translators: %s: amount with its source, e.g. "€100.00 (minimum of the payment method)"
+#: src/Admin/Pages/AffiliatesPage.php
+msgid "Minimum payout for this partner: %s"
 msgstr ""
 
 #. translators: %s: amount
@@ -5193,6 +5198,10 @@ msgstr ""
 msgid "Add currency"
 msgstr ""
 
+#: src/Admin/Pages/SettingsPage.php
+msgid "Row removed."
+msgstr ""
+
 #. translators: %s: program currency
 #: src/Admin/Pages/SettingsPage.php
 msgid "1 unit of the currency = x %s. Commissions and payouts are never converted; rates are only used for reports and the minimum payout of other currencies. Remove a row by emptying it."
@@ -5204,6 +5213,15 @@ msgstr ""
 
 #: src/Admin/Pages/SettingsPage.php
 msgid "Exchange rate"
+msgstr ""
+
+#. translators: %s: currency code, e.g. USD
+#: src/Admin/Pages/SettingsPage.php
+msgid "Remove currency %s"
+msgstr ""
+
+#: src/Admin/Pages/SettingsPage.php
+msgid "Remove empty row"
 msgstr ""
 
 #: src/Admin/Pages/SettingsPage.php src/Core/SettingsSchema.php
@@ -5242,7 +5260,6 @@ msgstr ""
 msgid "Subscription renewals"
 msgstr ""
 
-#. translators: %d: days
 #: src/Admin/Pages/SettingsPage.php src/Portal/Portal.php
 msgid "Hold period"
 msgstr ""
@@ -8282,6 +8299,11 @@ msgstr ""
 msgid "Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout)."
 msgstr ""
 
+#. translators: 1: payment method, 2: minimum payout of that payment method
+#: src/Core/Settings.php
+msgid "The maximum payout must not be lower than the minimum for the payment method \"%1$s\" (%2$s): partners paid this way could never be paid. Lower that minimum first."
+msgstr ""
+
 #. translators: %s: maximum payout
 #: src/Core/Settings.php
 msgid "The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid."
@@ -11079,6 +11101,10 @@ msgid "The selected payouts use another payment method (e.g. PayPal or a bank tr
 msgstr ""
 
 #: src/Payouts/PayoutService.php
+msgid "Invalid provider key."
+msgstr ""
+
+#: src/Payouts/PayoutService.php
 msgid "The partner changed the payout details after the payout was created. Please verify the change, cancel the payout and create it again."
 msgstr ""
 
@@ -11086,7 +11112,11 @@ msgstr ""
 msgid "Only a created payout that was not exported yet can be paid through a payment provider."
 msgstr ""
 
-#. translators: 1: minimum, 2: maximum number of digits
+#: src/Payouts/PayoutService.php
+msgid "Not a claim reference."
+msgstr ""
+
+#. translators: %d: number of digits
 #: src/Payouts/ProfileRepository.php
 msgid "%d digit"
 msgid_plural "%d digits"
@@ -11177,6 +11207,7 @@ msgstr ""
 msgid "4 letters, a zero and 6 letters or digits"
 msgstr ""
 
+#. translators: 1: minimum, 2: maximum number of digits
 #: src/Payouts/ProfileRepository.php
 msgid "%1$d to %2$d digits"
 msgstr ""
@@ -11493,18 +11524,21 @@ msgstr ""
 msgid "Affiliate Captain requires WooCommerce %s or newer. Orders of the shop are not tracked until WooCommerce is updated."
 msgstr ""
 
+#. translators: %d: days
 #: src/Portal/Portal.php
 msgid "%d day after the click"
 msgid_plural "%d days after the click"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: days
 #: src/Portal/Portal.php
 msgid "%d day (returns and cancellations), then we review and approve the commission"
 msgid_plural "%d days (returns and cancellations), then we review and approve the commission"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: days
 #: src/Portal/Portal.php
 msgid "%d day (returns and cancellations), then the commission is approved"
 msgid_plural "%d days (returns and cancellations), then the commission is approved"
@@ -11791,7 +11825,6 @@ msgstr ""
 msgid "Some products or categories have their own rate; each commission in the list shows the rate used."
 msgstr ""
 
-#. translators: %d: days
 #: src/Portal/Portal.php
 msgid "Referral valid for"
 msgstr ""
@@ -11818,11 +11851,11 @@ msgstr ""
 
 #. translators: %s: amount
 #: src/Portal/Portal.php
-msgid "Maximum per payout"
+msgid "%s – a higher balance is paid with the next payouts"
 msgstr ""
 
 #: src/Portal/Portal.php
-msgid "%s – a higher balance is paid with the next payouts"
+msgid "Maximum per payout"
 msgstr ""
 
 #: src/Portal/Portal.php
@@ -12153,11 +12186,11 @@ msgstr ""
 
 #. translators: %s: label of the link, e.g. "Your partner link"
 #: src/Portal/Portal.php
-msgid "HTML text link (marked rel=\"sponsored\")"
+msgid "HTML text link: %s"
 msgstr ""
 
 #: src/Portal/Portal.php
-msgid "HTML text link: %s"
+msgid "HTML text link (marked rel=\"sponsored\")"
 msgstr ""
 
 #: src/Portal/Portal.php
@@ -13325,6 +13358,7 @@ msgstr ""
 msgid "Logged-in partners see statistics, links, creatives, commissions and payouts here."
 msgstr ""
 
+#. translators: %s stays as typed: the block replaces it with the partner name
 #: assets/js/blocks.js
 msgid "Text (%s = partner name)"
 msgstr ""
@@ -13420,6 +13454,7 @@ msgctxt "e-invoice link"
 msgid "(XML)"
 msgstr ""
 
+#. translators: %s: percentage number, e.g. 10
 #: blocks/src
 msgctxt "percentage discount"
 msgid "%s%%"

@@ -3697,5 +3697,12 @@
  "— Applicant chooses —": "— Bewerber wählt —",
  "— Choose action —": "— Aktion wählen —",
  "— default —": "— Standard —",
- "— program terms —": "— allgemeine Partnerbedingungen —"
+ "— program terms —": "— allgemeine Partnerbedingungen —",
+ "Minimum payout for this partner: %s": "Mindestauszahlung für diesen Partner: %s",
+ "Row removed.": "Zeile entfernt.",
+ "Remove currency %s": "Währung %s entfernen",
+ "Remove empty row": "Leere Zeile entfernen",
+ "Invalid provider key.": "Ungültiger Anbieterschlüssel.",
+ "Not a claim reference.": "Keine gültige Reservierungsreferenz.",
+ "The maximum payout must not be lower than the minimum for the payment method \"%1$s\" (%2$s): partners paid this way could never be paid. Lower that minimum first.": "Die Höchstauszahlung darf nicht unter dem Mindestbetrag der Zahlart „%1$s“ (%2$s) liegen: Partner mit dieser Zahlart könnten sonst nie ausgezahlt werden. Senken Sie zuerst diesen Mindestbetrag."
 }

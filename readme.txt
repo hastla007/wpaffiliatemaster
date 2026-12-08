@@ -125,8 +125,18 @@ The operator handbook (setup, tracking, commissions, payouts, credit notes, priv
 == Changelog ==
 
 = Unreleased =
-Owner decision; add-on contract 1.11.0 and database schema 17 (both unchanged):
+Add-on contract 1.13.0 (backwards compatible); database schema 17 (unchanged):
 * Changed: a partial refund of an order line whose commission was limited by the rule's maximum per line recalculates the commission on the remaining amount and applies the maximum again ("cap on the rest") instead of reducing the capped amount in proportion – e.g. maximum 50, 10 % of 800 = 80 → 50; after refunding half the line 10 % of 400 = 40 stays (before: 25). Repeated partial refunds count together, a full refund still ends at 0; a refund that leaves the line at the maximum is booked with 0 (its amount still counts for later refunds and order edits); raising the line again pays up to the maximum. Lines without a maximum, below it or changed by the wpac_commission_amount filter are reduced in proportion as before
+* New: ZUGFeRD / Factur-X credit notes – optionally the credit note PDF is a PDF/A-3 with the e-invoice embedded (Settings → Payouts & credit notes); the embedded XML is stored with the document when it is issued, so a rebuilt credit note, cancellation or correction is byte-identical to the original even if partner data or add-on filters change later
+* New: minimum payout per payment method (SEPA, bank transfer outside SEPA, other method); the higher of the general and the method minimum applies. A method minimum above the maximum payout is refused – also when the maximum payout is lowered below a stored method minimum
+* Changed: the add-on hint "PayPal payouts … with Pro" is gone (the function is not sold); headings in the partner area are h2/h3 in order
+* Changed: a refund that deducts nothing (line stays at its cap) no longer flags the payout for a rebuild, no longer warns "the partner is charged twice" and no longer appears as a 0.00 line on the next credit note
+* Changed: the payout run, the payout reminder and the blocked-payouts notice load all payout profiles in one query; the audit log and the creatives list load their users in one query
+* Changed: the translation file is no longer loaded on every front-end request just for the role name; language packs also ship as .l10n.php (WordPress 6.5+)
+* Accessibility: removing a row from the exchange-rate table keeps the keyboard focus on the table and announces it; each remove button names its currency
+* Fixed: "delete all data on uninstall" also removes the option wpac_small_business_currency; two error messages of the payout API for add-ons are translatable; the partner page no longer calls a payment-method minimum "partner program"
+* Developers: contract 1.11.0 – WooCommerce refund ID (source_refund_id) and refund_key in wpac_commission_adjusted for full refunds via the order status; 1.12.0 – filter wpac_partner_entry_label (partner area, CSV, REST /me); 1.13.0 – optional label_for in wpac_settings_rows. PayoutService::preview() returns min_minor per row; Fx::min_payout()/min_payout_info() take an optional payment method; ProfileRepository::get_many(). wpac_einvoice_data/wpac_einvoice_xml run once when a Factur-X document is issued; wpac_refund_after_correction no longer fires for refunds that deduct nothing
+* Docs: CONTRACT (method minimums, Factur-X keys and snapshot fields), HANDBOOK (wp wpac setting list|get|set|reset, --network), REST (sub on /touch, paging)
 
 = 0.22.0 =
 Settings for selling in more countries, part 2; add-on contract 1.10.0 (backwards compatible); database schema 17 (unchanged):
