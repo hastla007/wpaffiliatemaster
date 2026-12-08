@@ -72,6 +72,7 @@
 				el( Inspector, null,
 					el( PanelBody, { title: __( 'Settings', 'affiliate-captain' ) },
 						el( TextControl, {
+							/* translators: %s stays as typed: the block replaces it with the partner name */
 							label: __( 'Text (%s = partner name)', 'affiliate-captain' ),
 							value: props.attributes.text,
 							onChange: function ( v ) { props.setAttributes( { text: v } ); }

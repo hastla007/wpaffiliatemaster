@@ -1048,5 +1048,64 @@ $fx32_cmyk->embed_invoice( $fx32_xml );
 $fx32_cmyk_out = $fx32_cmyk->output();
 check( 'SET-AC-32 CMYK image: no PDF/A, reason cmyk_image', array( 'DeviceCMYK', 'cmyk_image', '%PDF-1.4', false ), array( $fx32_img['cs'], $fx32_cmyk->pdfa_skipped(), substr( $fx32_cmyk_out, 0, 8 ), strpos( $fx32_cmyk_out, '/EmbeddedFile' ) ) );
 
+// AU-05 / AU-10 / AU-11: documentation names what the code offers.
+$au_doc  = static function ( $f ) {
+	return (string) file_get_contents( dirname( __DIR__ ) . '/' . $f );
+};
+preg_match_all( '/^\tpublic function ([a-z_]+)\(/m', $au_doc( 'src/Cli/SettingsCommand.php' ), $au_m );
+$au_hb   = $au_doc( 'docs/HANDBOOK.md' );
+$au_cli  = array_values( array_filter( $au_m[1], static function ( $c ) use ( $au_hb ) { return false === strpos( $au_hb, '`wp wpac setting ' . $c ); } ) );
+preg_match( "/const TOUCH_PARAMS = array\(([^)]*)\)/", $au_doc( 'src/Rest/RestApi.php' ), $au_tp );
+preg_match_all( "/'([a-z_]+)'/", $au_tp[1], $au_tp );
+$au_rest = $au_doc( 'docs/REST.md' );
+$au_body = array_values( array_filter( array_diff( $au_tp[1], array( 'code', 'probe' ) ), static function ( $k ) use ( $au_rest ) { return false === strpos( $au_rest, ' ' . $k . '?' ); } ) );
+preg_match( '/\*\*Wo der Kern `wpac_setting` mit Kontext aufruft\*\*.*?\n\n(.*?)\n\n/s', $au_doc( 'docs/CONTRACT.md' ), $au_ctx );
+check(
+	'AU-05/AU-10/AU-11 docs: every "wp wpac setting" command in the handbook, every /touch body field and paging in REST.md, method minimums in the wpac_setting context table',
+	array( array(), array(), true, array( true, true, true ) ),
+	array(
+		$au_cli,
+		$au_body,
+		false !== strpos( $au_rest, '`per_page` (1–200, Standard 50)' ) && false !== strpos( $au_rest, '/me/commissions?page=&per_page=' ),
+		array_map( static function ( $k ) use ( $au_ctx ) { return isset( $au_ctx[1] ) && false !== strpos( $au_ctx[1], '| `' . $k . '` |' ); }, array( 'min_payout_sepa_minor', 'min_payout_bank_minor', 'min_payout_manual_minor' ) ),
+	)
+);
+
+// AU-14: every POT entry with a placeholder has a translator comment, and no comment hangs on a
+// string without one (a comment on the wrong string). Runs against the committed POT.
+$au14_pot = (string) file_get_contents( dirname( __DIR__ ) . '/languages/affiliate-captain.pot' );
+$au14_ph  = '/%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[bcdeEfFgGosuxX]/';
+$au14_no  = array();
+$au14_odd = array();
+foreach ( array_slice( preg_split( '/\n\s*\n/', $au14_pot ), 1 ) as $au14_e ) {
+	$au14_tr = (bool) preg_match( '/^#\. translators:/mi', $au14_e );
+	preg_match_all( '/^msgid(?:_plural)? "(.*)"$/m', $au14_e, $au14_m );
+	$au14_id = implode( ' | ', $au14_m[1] );
+	if ( '' === $au14_id ) {
+		continue;
+	}
+	$au14_has = (bool) preg_match( $au14_ph, str_replace( '%%', '', $au14_id ) );
+	if ( $au14_has && ! $au14_tr ) {
+		$au14_no[] = $au14_id;
+	} elseif ( $au14_tr && ! $au14_has ) {
+		$au14_odd[] = $au14_id;
+	}
+}
+check( 'AU-14 POT: placeholder strings without translator comment', array(), $au14_no );
+check( 'AU-14 POT: translator comments on strings without a placeholder', array(), $au14_odd );
+
+// AU-13: next to every .mo the PHP translation file of WordPress 6.5+ (OPcache), with the same
+// messages (bin/i18n.py build writes both).
+$au13_bad = array();
+foreach ( (array) glob( dirname( __DIR__ ) . '/languages/*.mo' ) as $au13_mo ) {
+	$au13_php = substr( $au13_mo, 0, -3 ) . '.l10n.php';
+	$au13_n   = unpack( 'V', substr( (string) file_get_contents( $au13_mo ), 8, 4 ) )[1];
+	$au13_arr = is_readable( $au13_php ) ? include $au13_php : null;
+	if ( ! is_array( $au13_arr ) || ! isset( $au13_arr['messages'] ) || count( $au13_arr['messages'] ) !== $au13_n - 1 || empty( $au13_arr['plural-forms'] ) ) {
+		$au13_bad[] = basename( $au13_php );
+	}
+}
+check( 'AU-13 every .mo has a current .l10n.php', array(), $au13_bad );
+
 echo "\n{$GLOBALS['wpac_count']} checks, {$GLOBALS['wpac_failures']} failures\n";
 exit( $GLOBALS['wpac_failures'] ? 1 : 0 );

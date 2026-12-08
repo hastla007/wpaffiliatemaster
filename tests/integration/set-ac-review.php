@@ -179,14 +179,97 @@ check( 'P2-06 a request from 61 days ago rejected today still shows its reason',
 check( 'P1-08 support report without payout_period', false, false !== strpos( (string) file_get_contents( WPAC_DIR . 'src/Core/Monitor.php' ), "'payout_period'" ) );
 
 // Contract 1.8.1: "replaces" removes further built-in notes; rows on unknown tabs are ignored.
+// AU-07: the PayPal note is gone since NP-1, so the check uses a note that exists (extended_api on
+// the data tab), with a counter-check without "replaces".
 $rv_url = static function () { return 'https://example.test/pro'; };
 add_filter( 'wpac_addon_hint_url', $rv_url );
-add_filter( 'wpac_settings_rows', static function ( $rows ) { $rows[] = array( 'id' => 'paypal_auto_limit', 'tab' => 'payouts', 'title' => 'PayPal limit', 'render' => static function () { echo '<input name="pro[x]">'; }, 'replaces' => array( 'payout_method_paypal' ) ); $rows[] = array( 'id' => 'webhooks', 'tab' => 'nowhere', 'title' => 'Lost' ); return $rows; } );
-$rv_pay_rows  = \WPAffiliateCaptain\Admin\AddonHints::rows( 'payouts' );
+$rv_replaces = array( 'extended_api' );
+add_filter( 'wpac_settings_rows', static function ( $rows ) use ( &$rv_replaces ) { $rows[] = array( 'id' => 'api_keys', 'tab' => 'data', 'title' => 'API keys', 'render' => static function () { echo '<input name="pro[x]">'; }, 'replaces' => $rv_replaces ); $rows[] = array( 'id' => 'webhooks', 'tab' => 'nowhere', 'title' => 'Lost' ); return $rows; } );
 $rv_data_rows = \WPAffiliateCaptain\Admin\AddonHints::rows( 'data' );
-check( '1.8.1 replaces removes the PayPal note; a row on an unknown tab is ignored and replaces nothing', array( array(), array( 'paypal_auto_limit' ), true ), array( array_values( array_filter( wp_list_pluck( $rv_pay_rows['notes'], 'id' ), static function ( $i ) { return 'payout_method_paypal' === $i; } ) ), wp_list_pluck( $rv_pay_rows['fields'], 'id' ), in_array( 'webhooks', wp_list_pluck( $rv_data_rows['notes'], 'id' ), true ) ) );
+$rv_replaces  = array();
+$rv_data_none = \WPAffiliateCaptain\Admin\AddonHints::rows( 'data' );
+check(
+	'1.8.1 replaces removes the named built-in note (extended_api), not without replaces; a row on an unknown tab is ignored and replaces nothing',
+	array( false, array( 'api_keys' ), true, true ),
+	array(
+		in_array( 'extended_api', wp_list_pluck( $rv_data_rows['notes'], 'id' ), true ),
+		wp_list_pluck( $rv_data_rows['fields'], 'id' ),
+		in_array( 'webhooks', wp_list_pluck( $rv_data_rows['notes'], 'id' ), true ),
+		in_array( 'extended_api', wp_list_pluck( $rv_data_none['notes'], 'id' ), true ),
+	)
+);
 $GLOBALS['test_hooks']['wpac_settings_rows'] = array();
 $GLOBALS['test_hooks']['wpac_addon_hint_url'] = array();
+
+// AU-15: each remove button of the exchange rate table names its currency; the template and the
+// empty row say "empty row"; a live region announces the removal; admin.js moves the focus.
+$rv_set( array( 'currency' => 'EUR', 'exchange_rates' => "USD=0.92\nCHF=1.05" ) );
+$_GET    = array( 'page' => 'wpac-settings', 'tab' => 'commissions' );
+$rv_fx   = r_render( array( \WPAffiliateCaptain\Admin\Pages\SettingsPage::class, 'render' ) )[0];
+$_GET    = $rv_get;
+$rv_js   = (string) file_get_contents( WPAC_DIR . 'assets/js/admin.js' );
+preg_match_all( '/<button[^>]*data-wpac-row-remove[^>]*aria-label="([^"]*)"/', $rv_fx, $rv_fxl );
+check(
+	'AU-15 remove buttons named per currency (empty row and template too), live region present, focus moved in admin.js',
+	array( array( 'Remove currency USD', 'Remove currency CHF', 'Remove empty row', 'Remove empty row' ), true, true ),
+	array(
+		$rv_fxl[1],
+		false !== strpos( $rv_fx, 'aria-live="polite" data-wpac-row-status data-wpac-removed="Row removed."' ),
+		false !== strpos( $rv_js, 'target.focus()' ) && false !== strpos( $rv_js, "querySelector( '[data-wpac-row-add]' )" ),
+	)
+);
+
+// AU-16: the audit and creatives tables load the users of a page in one go (cache_users), not
+// one get_userdata() per row.
+if ( ! function_exists( 'cache_users' ) ) {
+	function cache_users( $ids ) { $GLOBALS['test_cached_users'][] = $ids; }
+}
+$wpdb->insert( \WPAffiliateCaptain\Core\Db::table( 'audit' ), array( 'actor_id' => 914801, 'action' => 'au16.one', 'object_type' => 'payout', 'object_id' => 1, 'details' => '', 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+$wpdb->insert( \WPAffiliateCaptain\Core\Db::table( 'audit' ), array( 'actor_id' => 914802, 'action' => 'au16.two', 'object_type' => 'payout', 'object_id' => 2, 'details' => '', 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+$wpdb->insert( \WPAffiliateCaptain\Core\Db::table( 'audit' ), array( 'actor_id' => 914801, 'action' => 'au16.three', 'object_type' => 'payout', 'object_id' => 3, 'details' => '', 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+$GLOBALS['test_cached_users'] = array();
+$_GET   = array( 'page' => 'wpac-audit', 's' => 'au16.' );
+$rv_at  = new \WPAffiliateCaptain\Admin\Tables\AuditTable( \WPAffiliateCaptain\Admin\Pages\AuditPage::filters() );
+$rv_at->prepare_items();
+$rv_au  = $GLOBALS['test_cached_users'];
+$GLOBALS['test_cached_users'] = array();
+$wpdb->insert( \WPAffiliateCaptain\Core\Db::table( 'creatives' ), array( 'family_id' => 0, 'version' => 1, 'title' => 'AU16 Text', 'type' => 'text', 'attachment_id' => 0, 'content' => 'x', 'disclosure' => 'Werbung', 'status' => 'approved', 'approved_by' => 914803, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+$_GET   = array( 'page' => 'wpac-creatives', 's' => 'AU16' );
+$rv_ct  = new \WPAffiliateCaptain\Admin\Tables\CreativesTable();
+$rv_ct->prepare_items();
+$rv_cu  = $GLOBALS['test_cached_users'];
+$_GET   = $rv_get;
+$rv_ids = array_map( 'intval', wp_list_pluck( $rv_at->items, 'actor_id' ) );
+sort( $rv_ids );
+check(
+	'AU-16 audit table caches the actors of the page once (unique IDs), creatives table the approving users',
+	array( array( 914801, 914801, 914802 ), 1, array( 914801, 914802 ), array( array( 914803 ) ) ),
+	array( $rv_ids, count( $rv_au ), isset( $rv_au[0] ) ? ( static function ( $a ) { sort( $a ); return $a; } )( $rv_au[0] ) : array(), $rv_cu )
+);
+
+// AU-13: outside the admin the role name is translated only when the text domain is loaded anyway
+// (no translation file load on every front end request just for it).
+if ( ! function_exists( 'is_textdomain_loaded' ) ) {
+	function is_textdomain_loaded( $domain ) { return $GLOBALS['test_textdomain_loaded'] ?? true; }
+}
+$rv_roles = static function () {
+	return (object) array(
+		'roles'      => array( \WPAffiliateCaptain\Core\Capabilities::TAX_ADVISOR_ROLE => array( 'name' => 'stored', 'capabilities' => array() ) ),
+		'role_names' => array( \WPAffiliateCaptain\Core\Capabilities::TAX_ADVISOR_ROLE => 'stored' ),
+	);
+};
+$GLOBALS['test_textdomain_loaded'] = false;
+$rv_r0 = $rv_roles();
+\WPAffiliateCaptain\Core\Capabilities::translate_role_name( $rv_r0 );
+$GLOBALS['test_textdomain_loaded'] = true;
+$rv_r1 = $rv_roles();
+\WPAffiliateCaptain\Core\Capabilities::translate_role_name( $rv_r1 );
+unset( $GLOBALS['test_textdomain_loaded'] );
+check(
+	'AU-13 front end: role name left alone while the text domain is not loaded, translated once it is',
+	array( 'stored', \WPAffiliateCaptain\Core\Capabilities::TAX_ADVISOR_NAME ),
+	array( $rv_r0->role_names[ \WPAffiliateCaptain\Core\Capabilities::TAX_ADVISOR_ROLE ], $rv_r1->role_names[ \WPAffiliateCaptain\Core\Capabilities::TAX_ADVISOR_ROLE ] )
+);
 
 update_option( 'wpac_settings', $rv_saved );
 Settings::flush_cache();

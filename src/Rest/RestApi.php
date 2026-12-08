@@ -729,13 +729,20 @@ final class RestApi {
 	 * @return array
 	 */
 	private static function commission_data( $c, $admin ) {
+		$description = $c->description;
+		if ( ! $admin && ! in_array( $c->kind, array( 'sale', 'bonus' ), true ) ) {
+			// Partners see the internal reason of corrections/write-offs only as a label (as in the
+			// portal). The filter wpac_partner_entry_label runs once per row.
+			$label       = Ledger::partner_entry_label( $c );
+			$kinds       = Ledger::kind_labels();
+			$description = '' !== $label ? $label : ( isset( $kinds[ $c->kind ] ) ? $kinds[ $c->kind ] : $c->kind );
+		}
 		$data = array(
 			'id'           => (int) $c->id,
 			'date'         => $c->created_at,
 			'order'        => 'wpac' === $c->source ? '' : $c->source_order_id,
 			'kind'         => $c->kind,
-			// Partners see the internal reason of corrections/write-offs only as a label (as in the portal).
-			'description'  => $admin || in_array( $c->kind, array( 'sale', 'bonus' ), true ) ? $c->description : ( '' !== Ledger::partner_entry_label( $c ) ? Ledger::partner_entry_label( $c ) : ( isset( Ledger::kind_labels()[ $c->kind ] ) ? Ledger::kind_labels()[ $c->kind ] : $c->kind ) ),
+			'description'  => $description,
 			'currency'     => $c->currency,
 			'amount_minor' => (int) $c->amount_minor,
 			'amount'       => Money::to_decimal( (int) $c->amount_minor, $c->currency ),
