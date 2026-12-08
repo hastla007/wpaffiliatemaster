@@ -50,7 +50,10 @@ final class PayoutService {
 	 * - booked up to the period end – corrections (refund/chargeback) are always
 	 *   included together with their original commission, even if booked later,
 	 *   so a chargeback after the cut-off is never left behind;
-	 * - original commissions with corrections still in hold/review are held back.
+	 * - original commissions with corrections still in hold/review are held back;
+	 * - corrections of 0 (P2-13: a refund that leaves a capped line at its cap books only its
+	 *   base) are never part of a payout: they change no amount and would show up as a
+	 *   "correction 0.00" on the credit note and the e-invoice (AU-03).
 	 *
 	 * @param string $currency     Currency.
 	 * @param string $end          Period end (Y-m-d H:i:s).
@@ -63,7 +66,8 @@ final class PayoutService {
 			WHERE c.status = 'approved' AND c.payout_id = 0 AND c.currency = %s
 			AND ( c.created_at <= %s OR ( c.parent_id > 0 AND p.created_at <= %s ) )
 			AND NOT EXISTS ( SELECT 1 FROM {$t} ch WHERE ch.parent_id = c.id AND ch.status IN ('pending','review') )
-			AND ( c.parent_id = 0 OR p.status IN ('approved','paid') )";
+			AND ( c.parent_id = 0 OR p.status IN ('approved','paid') )
+			AND ( c.parent_id = 0 OR c.amount_minor <> 0 )";
 		$params = array( $currency, $end, $end );
 		if ( $affiliate_id ) {
 			$sql     .= ' AND c.affiliate_id = %d';
@@ -1317,7 +1321,8 @@ final class PayoutService {
 	private static function has_open( $affiliate_id, $currency ) {
 		global $wpdb;
 		$t = Db::table( 'commissions' );
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE affiliate_id = %d AND currency = %s AND status = 'approved' AND payout_id = 0 LIMIT 1", (int) $affiliate_id, $currency ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Corrections of 0 are never part of a payout (payable_sql(), AU-03).
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE affiliate_id = %d AND currency = %s AND status = 'approved' AND payout_id = 0 AND ( parent_id = 0 OR amount_minor <> 0 ) LIMIT 1", (int) $affiliate_id, $currency ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**

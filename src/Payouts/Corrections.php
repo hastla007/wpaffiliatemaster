@@ -440,7 +440,7 @@ final class Corrections {
 							'reason'            => Db::cut( $reason, 1000 ),
 							'commission_id'     => $cid,
 							'request_key'       => $request_key,
-							'profile_snapshot'  => (string) $p->profile_snapshot,
+							'profile_snapshot'  => self::own_snapshot( (string) $p->profile_snapshot ),
 							'operator_snapshot' => wp_json_encode( $snapshot ),
 							'created_by'        => get_current_user_id(),
 							'created_at'        => $now,
@@ -779,8 +779,10 @@ final class Corrections {
 			if ( ! $c || '' !== (string) $c->file || $c->file_deleted_at ) {
 				return false;
 			}
-			$bytes = self::build( $c );
-			$name  = sanitize_file_name( $c->number . '-' . wp_generate_password( 16, false ) . '.pdf' );
+			EInvoice::forget_fresh();
+			$bytes  = self::build( $c );
+			$frozen = EInvoice::take_fresh( (string) $c->profile_snapshot, 'correction' );
+			$name   = sanitize_file_name( $c->number . '-' . wp_generate_password( 16, false ) . '.pdf' );
 			$store = Statement::store();
 			if ( ! $store->put( $name, $bytes ) ) {
 				Audit::log( 'statement.correction_write_failed', 'payout', (int) $c->payout_id, array( 'number' => $c->number ) );
@@ -796,8 +798,11 @@ final class Corrections {
 				return false;
 			}
 			$t = Db::table( self::TABLE );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$done = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET file = %s, hash = %s WHERE id = %d AND file = ''", $name, hash( 'sha256', $bytes ), (int) $id ) );
+			// The embedded e-invoice is frozen with the document (AU-01).
+			$set    = null === $frozen ? '' : ', profile_snapshot = %s';
+			$params = null === $frozen ? array( $name, hash( 'sha256', $bytes ), (int) $id ) : array( $name, hash( 'sha256', $bytes ), $frozen, (int) $id );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders and $params built together above.
+			$done = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET file = %s, hash = %s{$set} WHERE id = %d AND file = ''", $params ) );
 			if ( 1 !== $done ) {
 				$store->delete( $name );
 				return false;
@@ -885,6 +890,29 @@ final class Corrections {
 	}
 
 	/**
+	 * Partner snapshot of a credit note for its correction, without the e-invoices frozen with the
+	 * credit note and its cancellation (AU-01; the correction freezes its own).
+	 *
+	 * @param string $snapshot Profile snapshot (JSON) of the credit note.
+	 * @return string
+	 */
+	private static function own_snapshot( $snapshot ) {
+		$snap = json_decode( $snapshot, true );
+		if ( ! is_array( $snap ) ) {
+			return $snapshot;
+		}
+		$own = array_filter(
+			$snap,
+			static function ( $key ) {
+				return 0 !== strpos( (string) $key, EInvoice::FROZEN_KEY );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+		$json = count( $own ) === count( $snap ) ? $snapshot : wp_json_encode( $own );
+		return is_string( $json ) ? $json : $snapshot;
+	}
+
+	/**
 	 * Bytes of a stored correction document; a missing file is built again from the stored data
 	 * (the original when the hash matches, otherwise a copy marked as duplicate).
 	 *
@@ -905,7 +933,11 @@ final class Corrections {
 		}
 		$bytes = Statement::read_document( (string) $c->file );
 		if ( null !== $bytes ) {
-			return hash_equals( (string) $c->hash, hash( 'sha256', $bytes ) ) ? $bytes : false;
+			if ( ! hash_equals( (string) $c->hash, hash( 'sha256', $bytes ) ) ) {
+				return false;
+			}
+			EInvoice::freeze_legacy( self::TABLE, $now, 'correction', $bytes ); // Issued before AU-01.
+			return $bytes;
 		}
 		$bytes = self::build( $c );
 		if ( hash_equals( (string) $c->hash, hash( 'sha256', $bytes ) ) ) {
