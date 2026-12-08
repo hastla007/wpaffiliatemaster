@@ -1153,7 +1153,34 @@ final class OrderSync {
 			return;
 		}
 		$done = $order->get_date_completed();
-		Ledger::restart_hold( WooCommerce::SOURCE, (string) $order_id, $done ? $done->getTimestamp() : time() );
+		Ledger::restart_hold( WooCommerce::SOURCE, (string) $order_id, $done ? $done->getTimestamp() : time(), self::hold_sale( $order ) );
+	}
+
+	/**
+	 * Sale of an order for wpac_hold_until when its hold restarts (contract 1.14.0): the same
+	 * normalized form as at the first booking (items, paid_at = payment date). Without items left
+	 * (or an invalid payload) only paid_at and empty items.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return array
+	 */
+	private static function hold_sale( $order ) {
+		$paid = $order->get_date_paid();
+		$base = array(
+			'paid_at' => $paid ? gmdate( 'Y-m-d H:i:s', $paid->getTimestamp() ) : '',
+			'items'   => array(),
+		);
+		try {
+			/** This filter is documented in OrderSync::sync_order(). */
+			$payload = apply_filters( 'wpac_wc_sale_payload', self::payload( $order ), $order );
+			if ( ! empty( $payload['items'] ) ) {
+				$sale = ContractApi::normalize_sale( $payload );
+				return '' === $sale['paid_at'] ? array_merge( $sale, array( 'paid_at' => $base['paid_at'] ) ) : $sale;
+			}
+		} catch ( \Throwable $e ) {
+			Log::warning( 'Hold restart without order items', array( 'order' => (int) $order->get_id(), 'message' => \WPAffiliateCaptain\Core\Db::cut( $e->getMessage(), 300 ) ) );
+		}
+		return $base;
 	}
 
 	/**

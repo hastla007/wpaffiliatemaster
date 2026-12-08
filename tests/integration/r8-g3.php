@@ -285,7 +285,23 @@ OrderSync::sync_order( 83015 );
 $g3h1         = (string) $wpdb->get_var( "SELECT hold_until FROM {$g3c} WHERE source_order_id = '83015'" );
 $o->status    = 'completed';
 $o->completed = strtotime( '2030-03-01 12:00:00 UTC' );
+$g3_seen      = array();
+add_filter(
+	'wpac_hold_until',
+	static function ( $hold, $sale ) use ( &$g3_seen ) {
+		$g3_seen[] = $sale;
+		return $hold;
+	},
+	20,
+	2
+);
 OrderSync::order_completed( 83015 );
+$g3_last = end( $g3_seen );
+check(
+	'AFF-CN-01 hold restart: wpac_hold_until gets the sale with its items, paid_at = payment date, hold_start and completed_at (contract 1.14.0)',
+	array( true, '1', 'completed', '2030-03-01 12:00:00', true ),
+	array( ! empty( $g3_last['items'] ), (string) ( $g3_last['items'][0]['item_id'] ?? '' ), (string) ( $g3_last['hold_start'] ?? '' ), (string) ( $g3_last['completed_at'] ?? '' ), '' !== (string) $g3_last['paid_at'] && '2030-03-01 12:00:00' !== (string) $g3_last['paid_at'] )
+);
 check( 'R7-PV7 hold until completion, then completion + hold days', array( '2100-01-01 00:00:00', gmdate( 'Y-m-d H:i:s', $o->completed + (int) Settings::get( 'hold_days' ) * DAY_IN_SECONDS ) ), array( $g3h1, (string) $wpdb->get_var( "SELECT hold_until FROM {$g3c} WHERE source_order_id = '83015'" ) ) );
 $g3_set( array( 'hold_start' => 'paid' ) );
 remove_all_filters( 'wpac_hold_until' );
