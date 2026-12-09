@@ -452,7 +452,7 @@ final class Admin {
 		if ( ! is_array( $cache ) || ! isset( $cache['state'], $cache['ids'] ) || $cache['state'] !== $state ) {
 			$ids = array();
 			foreach ( \WPAffiliateCaptain\Payouts\PayoutService::preview( wp_date( 'Y-m-d' ), $currency ) as $row ) {
-				$min = $row['affiliate'] ? \WPAffiliateCaptain\Core\Fx::min_payout( $currency, (int) $row['affiliate']->id ) : null; // Per program (wpac_setting).
+				$min = $row['affiliate'] ? $row['min_minor'] : null; // Per program (wpac_setting) and payment method, from preview() (AU-12).
 				if ( ! $row['eligible'] && $row['affiliate'] && null !== $min && $row['total_minor'] >= $min ) {
 					$ids[] = array( (int) $row['affiliate']->id, isset( $row['code'] ) ? (string) $row['code'] : '' );
 				}

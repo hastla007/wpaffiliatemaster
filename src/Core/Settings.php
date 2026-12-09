@@ -1075,7 +1075,9 @@ final class Settings {
 	 * @param array    $d      Defaults.
 	 */
 	private static function sanitize_method_minimums( array $in, array &$out, array &$errors, callable $old, array $d ) {
-		foreach ( array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' ) as $field ) {
+		$fields  = array( 'min_payout_sepa', 'min_payout_bank', 'min_payout_manual' );
+		$changed = array();
+		foreach ( $fields as $field ) {
 			$key         = $field . '_minor';
 			$out[ $key ] = isset( $out[ $key ] ) ? (int) $out[ $key ] : (int) $old( $key );
 			if ( isset( $in[ $field ] ) ) {
@@ -1084,15 +1086,37 @@ final class Settings {
 				if ( null === $value || (float) $value < 0 ) {
 					$errors[ $field ] = 'ambiguous' === $problem ? self::ambiguous_amount() : __( 'Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout).', 'affiliate-captain' );
 					$out[ $key ]      = (int) $old( $key );
+					$changed[ $field ] = false;
 					continue;
 				}
 				$out[ $key ] = Money::to_minor( $value, $out['currency'] );
 			}
-			if ( (int) $out['max_payout_minor'] > 0 && $out[ $key ] > (int) $out['max_payout_minor'] && ! isset( $errors[ $field ] ) ) {
-				/* translators: %s: maximum payout */
-				$errors[ $field ] = sprintf( __( 'The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid.', 'affiliate-captain' ), Money::format( (int) $out['max_payout_minor'], $out['currency'] ) );
-				$out[ $key ]      = (int) $old( $key );
+			$changed[ $field ] = isset( $in[ $field ] ) && $out[ $key ] !== (int) $old( $key );
+		}
+		// AU-02: like the minimum payout and the minimums per currency, the changed side is
+		// rejected: changed method minimums are checked first (against the new maximum), then an
+		// unchanged method minimum rejects a lowered maximum payout instead of itself.
+		arsort( $changed );
+		foreach ( array_keys( $changed ) as $field ) {
+			$key = $field . '_minor';
+			if ( (int) $out['max_payout_minor'] <= 0 || $out[ $key ] <= (int) $out['max_payout_minor'] ) {
+				continue;
 			}
+			$max_changed = isset( $in['max_payout'] ) && (int) $out['max_payout_minor'] !== (int) $old( 'max_payout_minor' );
+			if ( ! $changed[ $field ] && $max_changed && ! isset( $errors['max_payout'] ) ) {
+				$labels = \WPAffiliateCaptain\Payouts\ProfileRepository::method_labels();
+				$method = substr( $field, strlen( 'min_payout_' ) );
+				/* translators: 1: payment method, 2: minimum payout of that payment method */
+				$errors['max_payout']    = sprintf( __( 'The maximum payout must not be lower than the minimum for the payment method "%1$s" (%2$s): partners paid this way could never be paid. Lower that minimum first.', 'affiliate-captain' ), isset( $labels[ $method ] ) ? $labels[ $method ] : $method, Money::format( (int) $out[ $key ], $out['currency'] ) );
+				$out['max_payout_minor'] = (int) $old( 'max_payout_minor' );
+				continue;
+			}
+			if ( isset( $errors[ $field ] ) ) {
+				continue;
+			}
+			/* translators: %s: maximum payout */
+			$errors[ $field ] = sprintf( __( 'The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid.', 'affiliate-captain' ), Money::format( (int) $out['max_payout_minor'], $out['currency'] ) );
+			$out[ $key ]      = (int) $old( $key );
 		}
 	}
 

@@ -4,9 +4,10 @@
  * cancellations (R14-L1).
  *
  * - Built from the same frozen data as the PDF (payout row, its items, the profile and operator
- *   snapshot), so XML and PDF show the same amounts. Nothing is stored: the XML is built again
- *   on every download from the stored data, and only while the PDF exists (deleted together
- *   after the retention period).
+ *   snapshot), so XML and PDF show the same amounts. The XML is built again on every download
+ *   from the stored data, and only while the PDF exists (deleted together after the retention
+ *   period) – except for documents issued with ZUGFeRD / Factur-X, whose embedded XML is frozen
+ *   (see below).
  * - Self-billing (§14 Abs. 2 UStG): the partner is the seller, the operator the buyer. Credit
  *   note: type 389 (self-billed invoice); correction credit note and the correction document of
  *   a payout run: 384 (corrected invoice, refers to the corrected credit note); cancellation:
@@ -22,9 +23,13 @@
  *   collect phone numbers of partners; add-ons can add them (filter wpac_einvoice_data).
  * - ZUGFeRD / Factur-X (SET-AC-32, setting einvoice_pdf): documents issued with it embed this XML
  *   in a PDF/A-3b file (embedded(), Pdf::embed_invoice()); the setting, the buyer reference and
- *   the buyer e-mail are frozen in the operator snapshot, so the PDF can be built again byte for
- *   byte. The XML is still offered as a separate file. Either way the XML is the electronic
- *   invoice and the PDF a visual copy.
+ *   the buyer e-mail are frozen in the operator snapshot. The XML embedded at issue time (after
+ *   the filters wpac_einvoice_data and wpac_einvoice_xml) is frozen with the document as well
+ *   (AU-01, in the profile snapshot: it holds partner data and goes with it after the retention
+ *   period), so the PDF is built again byte for byte even after the partner's e-mail or a filter
+ *   changed, and the separate XML file is that same XML. Documents issued before keep being built
+ *   from the stored data; their XML is frozen once the original file is read (freeze_legacy()).
+ *   Either way the XML is the electronic invoice and the PDF a visual copy.
  *
  * The XML part (xml(), check(), totals(), split_address()) has no WordPress dependency and is
  * unit tested.
@@ -67,6 +72,19 @@ final class EInvoice {
 
 	/** @var array|null E-invoice waiting for the partner mail of the document just issued. */
 	private static $queued = null;
+
+	/** Key prefix of the XML frozen in the profile snapshot (+ credit_note|cancellation|correction). */
+	const FROZEN_KEY = 'einvoice_xml_';
+
+	/**
+	 * Largest frozen XML (compressed, base64) kept in the profile snapshot (a TEXT column of at most
+	 * 65,535 bytes, shared with the partner data). Larger XML is not frozen (logged): the document
+	 * is then built from the stored data as before.
+	 */
+	const FROZEN_MAX = 48000;
+
+	/** @var array|null XML that embedded() just built anew (document, xml) – frozen by the caller. */
+	private static $fresh = null;
 
 	/* ---------------------------------------------------------------------------------------
 	 * WordPress side: data of the documents, download, mail attachment.
@@ -259,6 +277,10 @@ final class EInvoice {
 		if ( ! self::available( $p, $storno ) ) {
 			return null;
 		}
+		$frozen = self::frozen( $p, $storno ? 'cancellation' : 'credit_note' );
+		if ( null !== $frozen ) {
+			return $frozen; // The XML embedded in the PDF at issue time (AU-01).
+		}
 		$op       = self::op( $p );
 		$switched = ! empty( $op['locale'] ) ? \WPAffiliateCaptain\Core\Locale::switch_to( (string) $op['locale'] ) : false;
 		try {
@@ -278,6 +300,10 @@ final class EInvoice {
 	public static function correction_xml( $c ) {
 		if ( ! self::correction_available( $c ) ) {
 			return null;
+		}
+		$frozen = self::frozen( $c, 'correction' );
+		if ( null !== $frozen ) {
+			return $frozen;
 		}
 		$op       = self::op( $c );
 		$switched = ! empty( $op['locale'] ) ? \WPAffiliateCaptain\Core\Locale::switch_to( (string) $op['locale'] ) : false;
@@ -300,20 +326,148 @@ final class EInvoice {
 	 *                    issued with ZUGFeRD, or no taxable line).
 	 */
 	public static function embedded( $row, array $op, $document ) {
+		self::$fresh = null;
 		if ( empty( $op['self_billing'] ) || ! isset( $op['einvoice_pdf'] ) || 'facturx' !== $op['einvoice_pdf'] ) {
 			return null;
 		}
-		$data = 'correction' === $document ? self::correction_data( $row, $op ) : self::payout_data( $row, $op, 'cancellation' === $document );
-		if ( null === $data ) {
-			return null;
+		// Frozen at issue time (AU-01): exactly that XML, whatever the filters or the partner's
+		// e-mail say today.
+		$xml = self::frozen( $row, (string) $document );
+		if ( null === $xml ) {
+			$data = 'correction' === $document ? self::correction_data( $row, $op ) : self::payout_data( $row, $op, 'cancellation' === $document );
+			if ( null === $data ) {
+				return null;
+			}
+			$xml         = self::finish( $data, (string) $document, $row );
+			self::$fresh = array(
+				'document' => (string) $document,
+				'xml'      => $xml,
+			);
 		}
-		$xml       = self::finish( $data, (string) $document, $row );
 		$xrechnung = false !== strpos( $xml, self::XRECHNUNG );
 		return array(
 			'xml'   => $xml,
 			'file'  => $xrechnung ? 'xrechnung.xml' : 'factur-x.xml',
 			'level' => $xrechnung ? 'XRECHNUNG' : 'EN 16931',
 		);
+	}
+
+	/**
+	 * XML frozen with a document (AU-01), null when none is stored (documents without ZUGFeRD /
+	 * Factur-X, issued before, or deleted after the retention period).
+	 *
+	 * @param object $row      Payout or correction.
+	 * @param string $document credit_note|cancellation|correction.
+	 * @return string|null
+	 */
+	public static function frozen( $row, $document ) {
+		$snap = json_decode( (string) ( isset( $row->profile_snapshot ) ? $row->profile_snapshot : '' ), true );
+		$key  = self::FROZEN_KEY . (string) $document;
+		if ( ! is_array( $snap ) || ! isset( $snap[ $key ] ) || ! is_string( $snap[ $key ] ) || ! function_exists( 'gzuncompress' ) ) {
+			return null;
+		}
+		$raw = base64_decode( $snap[ $key ], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Compressed XML, not code.
+		$xml = false === $raw ? false : @gzuncompress( $raw ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		return is_string( $xml ) && '' !== $xml ? $xml : null;
+	}
+
+	/**
+	 * Profile snapshot (JSON) with the XML frozen for a document; null when there is nothing to
+	 * freeze (no XML, no zlib, or too large – logged).
+	 *
+	 * @param string $snapshot Profile snapshot (JSON) as stored.
+	 * @param string $document credit_note|cancellation|correction.
+	 * @param string $xml      XML embedded in the document.
+	 * @return string|null
+	 */
+	public static function freeze( $snapshot, $document, $xml ) {
+		if ( '' === (string) $xml || ! function_exists( 'gzcompress' ) ) {
+			return null;
+		}
+		$packed = base64_encode( (string) gzcompress( (string) $xml, 9 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Compressed XML, not code.
+		if ( strlen( $packed ) > self::FROZEN_MAX ) {
+			\WPAffiliateCaptain\Core\Log::warning(
+				'Embedded e-invoice too large to be frozen with the document',
+				array(
+					'document' => (string) $document,
+					'bytes'    => strlen( (string) $xml ),
+				)
+			);
+			return null;
+		}
+		$snap = json_decode( (string) $snapshot, true );
+		$snap = is_array( $snap ) ? $snap : array();
+		$snap[ self::FROZEN_KEY . (string) $document ] = $packed;
+		$json = wp_json_encode( $snap );
+		return is_string( $json ) ? $json : null;
+	}
+
+	/**
+	 * Profile snapshot (JSON) with the XML that the last build of a document embedded anew, for the
+	 * caller that stores the document (Statement::generate(), generate_storno(),
+	 * Corrections::generate()); null when nothing is to be frozen. Forgets that XML.
+	 *
+	 * @param string $snapshot Profile snapshot (JSON) as stored.
+	 * @param string $document credit_note|cancellation|correction.
+	 * @return string|null
+	 */
+	public static function take_fresh( $snapshot, $document ) {
+		$fresh       = self::$fresh;
+		self::$fresh = null;
+		if ( ! $fresh || $fresh['document'] !== (string) $document ) {
+			return null;
+		}
+		return self::freeze( $snapshot, $document, $fresh['xml'] );
+	}
+
+	/**
+	 * Forget the XML of an earlier build (before a document is built for storing).
+	 */
+	public static function forget_fresh() {
+		self::$fresh = null;
+	}
+
+	/**
+	 * Freeze the XML of a document issued with ZUGFeRD / Factur-X before AU-01, taken from the
+	 * original PDF (read from the store, hash verified by the caller). From then on a rebuild
+	 * embeds exactly that XML. Compare-and-set on the snapshot: a concurrent change wins and the
+	 * next read tries again.
+	 *
+	 * @param string $table    payouts|payout_corrections.
+	 * @param object $row      Payout or correction (as read from the database).
+	 * @param string $document credit_note|cancellation|correction.
+	 * @param string $bytes    Original PDF.
+	 */
+	public static function freeze_legacy( $table, $row, $document, $bytes ) {
+		global $wpdb;
+		$op = json_decode( (string) ( isset( $row->operator_snapshot ) ? $row->operator_snapshot : '' ), true );
+		if ( ! is_array( $op ) || empty( $op['self_billing'] ) || ! isset( $op['einvoice_pdf'] ) || 'facturx' !== $op['einvoice_pdf'] || null === $row->profile_snapshot || null !== self::frozen( $row, $document ) ) {
+			return;
+		}
+		$xml  = self::from_pdf( (string) $bytes );
+		$json = null === $xml ? null : self::freeze( (string) $row->profile_snapshot, $document, $xml );
+		if ( null === $json ) {
+			return;
+		}
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . \WPAffiliateCaptain\Core\Db::table( $table ) . ' SET profile_snapshot = %s WHERE id = %d AND profile_snapshot = %s', $json, (int) $row->id, (string) $row->profile_snapshot ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Table name only.
+	}
+
+	/**
+	 * XML embedded in a PDF written by Pdf::output() (null when none, or when its size or MD5
+	 * checksum do not match the stream dictionary).
+	 *
+	 * @param string $bytes PDF.
+	 * @return string|null
+	 */
+	public static function from_pdf( $bytes ) {
+		if ( ! function_exists( 'gzuncompress' ) || ! preg_match( '#<< /Type /EmbeddedFile /Subtype /text\#2Fxml /Filter /FlateDecode /Params << /ModDate \S+ /Size (\d+) /CheckSum <([0-9a-f]{32})> >> /Length (\d+) >>\nstream\n#', (string) $bytes, $m, PREG_OFFSET_CAPTURE ) ) {
+			return null;
+		}
+		$xml = @gzuncompress( substr( (string) $bytes, $m[0][1] + strlen( $m[0][0] ), (int) $m[3][0] ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( ! is_string( $xml ) || strlen( $xml ) !== (int) $m[1][0] || md5( $xml ) !== $m[2][0] ) {
+			return null;
+		}
+		return $xml;
 	}
 
 	/**

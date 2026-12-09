@@ -1276,6 +1276,9 @@ msgstr "Noch keine Buchungen. Das Konto beginnt mit der ersten freigegebenen Pro
 msgid "Account %1$s – balance %2$s"
 msgstr "Konto %1$s – Saldo %2$s"
 
+msgid "Minimum payout for this partner: %s"
+msgstr "Mindestauszahlung für diesen Partner: %s"
+
 msgid "Minimum payout for this partner (partner program): %s"
 msgstr "Mindestauszahlung für diesen Partner (Partnerprogramm): %s"
 
@@ -3954,6 +3957,9 @@ msgstr "Entfernen"
 msgid "Add currency"
 msgstr "Währung hinzufügen"
 
+msgid "Row removed."
+msgstr "Zeile entfernt."
+
 msgid "1 unit of the currency = x %s. Commissions and payouts are never converted; rates are only used for reports and the minimum payout of other currencies. Remove a row by emptying it."
 msgstr "1 Einheit der Währung = x %s. Provisionen und Auszahlungen werden nie umgerechnet; die Kurse dienen nur Berichten und der Mindestauszahlung anderer Währungen. Eine Zeile entfernen Sie, indem Sie sie leeren."
 
@@ -3962,6 +3968,12 @@ msgstr "noch nicht bekannt"
 
 msgid "Exchange rate"
 msgstr "Wechselkurs"
+
+msgid "Remove currency %s"
+msgstr "Währung %s entfernen"
+
+msgid "Remove empty row"
+msgstr "Leere Zeile entfernen"
 
 msgid "Program currency"
 msgstr "Programmwährung"
@@ -5972,6 +5984,9 @@ msgstr "Die Mindestauszahlung kann nicht höher als die Höchstauszahlung sein."
 
 msgid "Please enter an amount (e.g. 50 or 50,00; 0 = only the minimum payout)."
 msgstr "Bitte geben Sie einen Betrag ein (z. B. 50 oder 50,00; 0 = nur die Mindestauszahlung)."
+
+msgid "The maximum payout must not be lower than the minimum for the payment method \"%1$s\" (%2$s): partners paid this way could never be paid. Lower that minimum first."
+msgstr "Die Höchstauszahlung darf nicht unter dem Mindestbetrag der Zahlart „%1$s“ (%2$s) liegen: Partner mit dieser Zahlart könnten sonst nie ausgezahlt werden. Senken Sie zuerst diesen Mindestbetrag."
 
 msgid "The minimum for this payment method must not be higher than the maximum payout (%s): partners paid this way could never be paid."
 msgstr "Der Mindestbetrag dieser Zahlart darf nicht über der Höchstauszahlung (%s) liegen: Partner mit dieser Zahlart könnten sonst nie ausgezahlt werden."
@@ -7987,11 +8002,17 @@ msgstr "SEPA-Überweisungen sind nur in EUR möglich."
 msgid "The selected payouts use another payment method (e.g. PayPal or a bank transfer outside SEPA) and are not part of the SEPA file. Download the transfer list (CSV) for their payment details, pay them manually and mark them as paid."
 msgstr "Die ausgewählten Auszahlungen nutzen eine andere Zahlungsart (z. B. PayPal oder eine Überweisung außerhalb von SEPA) und sind nicht Teil der SEPA-Datei. Laden Sie die Überweisungsliste (CSV) mit ihren Zahlungsangaben herunter, zahlen Sie sie von Hand aus und markieren Sie sie als bezahlt."
 
+msgid "Invalid provider key."
+msgstr "Ungültiger Anbieterschlüssel."
+
 msgid "The partner changed the payout details after the payout was created. Please verify the change, cancel the payout and create it again."
 msgstr "Der Partner hat seine Auszahlungsdaten geändert, nachdem die Auszahlung erstellt wurde. Bitte prüfen Sie die Änderung, stornieren Sie die Auszahlung und erstellen Sie sie neu."
 
 msgid "Only a created payout that was not exported yet can be paid through a payment provider."
 msgstr "Über einen Zahlungsdienst kann nur eine erstellte, noch nicht exportierte Auszahlung ausgezahlt werden."
+
+msgid "Not a claim reference."
+msgstr "Keine gültige Reservierungsreferenz."
 
 msgid "%d digit"
 msgid_plural "%d digits"
@@ -8517,11 +8538,11 @@ msgstr "Mindestauszahlung"
 msgid "No minimum amount"
 msgstr "Kein Mindestbetrag"
 
-msgid "Maximum per payout"
-msgstr "Höchstbetrag je Auszahlung"
-
 msgid "%s – a higher balance is paid with the next payouts"
 msgstr "%s – ein höheres Guthaben wird mit den nächsten Auszahlungen ausgezahlt"
+
+msgid "Maximum per payout"
+msgstr "Höchstbetrag je Auszahlung"
 
 msgid "Payout date"
 msgstr "Auszahlungstermin"
@@ -8760,11 +8781,11 @@ msgstr "Wunschcode"
 msgid "Request code"
 msgstr "Code beantragen"
 
-msgid "HTML text link (marked rel=\"sponsored\")"
-msgstr "HTML-Textlink (gekennzeichnet mit rel=\"sponsored\")"
-
 msgid "HTML text link: %s"
 msgstr "HTML-Textlink: %s"
+
+msgid "HTML text link (marked rel=\"sponsored\")"
+msgstr "HTML-Textlink (gekennzeichnet mit rel=\"sponsored\")"
 
 msgid "No active partner code yet."
 msgstr "Noch kein aktiver Partnercode."

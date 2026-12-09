@@ -266,7 +266,8 @@ jobs:
             if [ -n "$missing" ]; then echo "Untranslated strings ($loc):"; echo "$missing"; exit 1; fi
           done
           python3 bin/i18n.py pot && python3 bin/i18n.py build de_DE && python3 bin/i18n.py build de_DE_formal
-          git diff --exit-code -- languages/*.po languages/*.pot || (echo "Run: python3 bin/i18n.py pot && python3 bin/i18n.py build de_DE && python3 bin/i18n.py build de_DE_formal" && exit 1)
+          # The PHP translation files (WordPress 6.5+, AU-13) must be committed and current too.
+          git diff --exit-code -- languages/*.po languages/*.pot languages/*.l10n.php && test -z "$(git ls-files --others --exclude-standard -- languages/)" || (echo "Run: python3 bin/i18n.py pot && python3 bin/i18n.py build de_DE && python3 bin/i18n.py build de_DE_formal" && exit 1)
 
   e2e:
     name: Browser tests (WordPress + WooCommerce, object cache ${{ matrix.cache }})

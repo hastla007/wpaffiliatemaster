@@ -291,7 +291,7 @@ final class Retention {
 				self::pseudonymise_commissions();
 				return $total;
 			}
-			$total += max( 0, (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$at} WHERE id >= %d AND id < %d AND created_at < %s AND NOT EXISTS ( SELECT 1 FROM {$c} c WHERE c.source = {$at}.source AND c.source_order_id = {$at}.source_order_id AND ( c.updated_at >= %s OR c.status IN ('pending','review') OR ( c.status = 'approved' AND c.payout_id = 0 ) ) )", $from, $from + $batch, $cutoff, $cutoff ) ) );
+			$total += max( 0, (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$at} WHERE id >= %d AND id < %d AND created_at < %s AND NOT EXISTS ( SELECT 1 FROM {$c} c WHERE c.source = {$at}.source AND c.source_order_id = {$at}.source_order_id AND ( c.updated_at >= %s OR c.status IN ('pending','review') OR ( c.status = 'approved' AND c.payout_id = 0 AND ( c.parent_id = 0 OR c.amount_minor <> 0 ) ) ) )", $from, $from + $batch, $cutoff, $cutoff ) ) );
 			$from  += $batch;
 		}
 		// phpcs:enable
@@ -355,7 +355,7 @@ final class Retention {
 				break;
 			}
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Table names; values are placeholders.
-			$orders = (array) $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT c.source, c.source_order_id FROM {$c} c WHERE c.created_at < %s AND c.source_order_id <> '' AND c.idempotency_key NOT LIKE %s AND NOT EXISTS ( SELECT 1 FROM {$at} a WHERE a.source = c.source AND a.source_order_id = c.source_order_id ) AND NOT EXISTS ( SELECT 1 FROM {$c} o WHERE o.source = c.source AND o.source_order_id = c.source_order_id AND ( o.created_at >= %s OR o.updated_at >= %s OR o.status IN ('pending','review') OR ( o.status = 'approved' AND o.payout_id = 0 ) ) ) LIMIT 200", $cutoff, $wpdb->esc_like( self::PSEUDONYM_KEY ) . '%', $cutoff, $cutoff ) );
+			$orders = (array) $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT c.source, c.source_order_id FROM {$c} c WHERE c.created_at < %s AND c.source_order_id <> '' AND c.idempotency_key NOT LIKE %s AND NOT EXISTS ( SELECT 1 FROM {$at} a WHERE a.source = c.source AND a.source_order_id = c.source_order_id ) AND NOT EXISTS ( SELECT 1 FROM {$c} o WHERE o.source = c.source AND o.source_order_id = c.source_order_id AND ( o.created_at >= %s OR o.updated_at >= %s OR o.status IN ('pending','review') OR ( o.status = 'approved' AND o.payout_id = 0 AND ( o.parent_id = 0 OR o.amount_minor <> 0 ) ) ) ) LIMIT 200", $cutoff, $wpdb->esc_like( self::PSEUDONYM_KEY ) . '%', $cutoff, $cutoff ) );
 			foreach ( $orders as $o ) {
 				$pseudo = self::pseudonym( $o->source . ':' . $o->source_order_id );
 				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery

@@ -2,7 +2,7 @@
 """i18n tooling without gettext binaries.
 
   python3 bin/i18n.py pot              -> languages/affiliate-captain.pot
-  python3 bin/i18n.py build de_DE      -> .po/.mo from languages/de_DE.json + JS JSON
+  python3 bin/i18n.py build de_DE      -> .po/.mo/.l10n.php from languages/de_DE.json + JS JSON
   python3 bin/i18n.py missing de_DE    -> list untranslated msgids
 """
 import hashlib, json, os, re, struct, sys
@@ -83,29 +83,39 @@ def php_strings(comments=None):
     return found
 
 
-def php_ctx_strings():
-    """(context, msgid) pairs from _x()/esc_html_x()/esc_attr_x() calls."""
+def php_ctx_strings(comments=None):
+    """(context, msgid) pairs from _x()/esc_html_x()/esc_attr_x() calls (translator comments
+    collected into comments, keyed by the pair)."""
     out = []
     pat = re.compile(XFUNCS + r"\(\s*" + SQ + r"\s*,\s*" + SQ + r"\s*,\s*'" + DOMAIN + "'")
     for dirpath, dirnames, files in os.walk(os.path.join(ROOT, "src")):
         dirnames.sort()
         for f in sorted(files):
             if f.endswith(".php"):
-                for m in pat.finditer(open(os.path.join(dirpath, f), encoding="utf-8").read()):
+                text = open(os.path.join(dirpath, f), encoding="utf-8").read()
+                calls = []
+                for m in pat.finditer(text):
                     pair = (unescape_sq(m.group(2)), unescape_sq(m.group(1)))
+                    calls.append((m.start(), pair))
                     if pair not in out:
                         out.append(pair)
+                if comments is not None:
+                    attach_comments(text, calls, comments)
     return out
 
 
-def js_strings():
+def js_strings(comments=None):
     path = os.path.join(ROOT, "assets/js/blocks.js")
     text = open(path, encoding="utf-8").read()
     out = []
+    calls = []
     for m in re.finditer(r"__\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*'" + DOMAIN + "'", text):
         s = unescape_sq(m.group(1))
+        calls.append((m.start(), s))
         if s not in out:
             out.append(s)
+    if comments is not None:
+        attach_comments(text, calls, comments)
     return out
 
 
@@ -156,9 +166,14 @@ def write_pot():
             lines += ['msgid_plural "%s"' % po_escape(plural), 'msgstr[0] ""', 'msgstr[1] ""', ""]
         else:
             lines += ['msgstr ""', ""]
-    for s in js_strings():
+    js_comments = {}
+    for s in js_strings(js_comments):
+        lines += ["#. " + c for c in js_comments.get(s, [])]
         lines += ["#: assets/js/blocks.js", 'msgid "%s"' % po_escape(s), 'msgstr ""', ""]
+    ctx_comments = {}
+    php_ctx_strings(ctx_comments)
     for ctx, s in ctx_strings():
+        lines += ["#. " + c for c in ctx_comments.get((ctx, s), [])]
         lines += ["#: blocks/src", 'msgctxt "%s"' % ctx, 'msgid "%s"' % po_escape(s), 'msgstr ""', ""]
     open(os.path.join(ROOT, "languages", DOMAIN + ".pot"), "w", encoding="utf-8").write("\n".join(lines))
     return len(strings) + len(js_strings())
@@ -187,6 +202,43 @@ def write_mo(path, entries):
     out += struct.pack("%di" % len(voffsets), *voffsets)
     out += ids + strs
     open(path, "wb").write(out)
+
+
+def php_str(s):
+    """PHP double-quoted string literal (NUL and EOT of plural/context keys as escapes)."""
+    out = []
+    for ch in s:
+        if ch in '\\"$':
+            out.append("\\" + ch)
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append("\\x%02X" % ord(ch))
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def write_l10n_php(path, entries):
+    """PHP translation file of WordPress 6.5+ (preferred over the .mo, cached by OPcache): the
+    headers of the .mo header entry, lower-case, and the messages keyed like the .mo."""
+    headers = {}
+    for line in entries.get("", "").split("\n"):
+        if ":" in line:
+            k, v = line.split(":", 1)
+            headers[k.strip().lower()] = v.strip()
+    lines = ["<?php", "return array("]
+    for k in sorted(headers):
+        lines.append("\t%s => %s," % (php_str(k), php_str(headers[k])))
+    lines.append("\t'messages' => array(")
+    for k in sorted(x for x in entries if x != ""):
+        lines.append("\t\t%s => %s," % (php_str(k), php_str(entries[k])))
+    lines += ["\t),", ");", ""]
+    open(path, "w", encoding="utf-8").write("\n".join(lines))
 
 
 def build(locale):
@@ -225,6 +277,7 @@ def build(locale):
     base = os.path.join(ROOT, "languages", "%s-%s" % (DOMAIN, locale))
     open(base + ".po", "w", encoding="utf-8").write("\n".join(po))
     write_mo(base + ".mo", entries)
+    write_l10n_php(base + ".l10n.php", entries)
     md5 = hashlib.md5(b"assets/js/blocks.js").hexdigest()
     jed = {"domain": "messages", "locale_data": {"messages": dict({"": {"domain": "messages", "lang": locale, "plural-forms": "nplurals=2; plural=(n != 1);"}}, **js)}}
     json.dump(jed, open(base + "-" + md5 + ".json", "w", encoding="utf-8"), ensure_ascii=False)

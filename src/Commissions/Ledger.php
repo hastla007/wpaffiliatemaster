@@ -1118,9 +1118,13 @@ final class Ledger {
 			}
 		}
 
-		$result = Db::transaction(
-			static function () use ( $wpdb, $refund, $by_item, $lines ) {
-				$ids = array();
+		// Originals that this event changed by an amount (AU-03): only their payouts are flagged and
+		// warned about; a row with 0 (P2-13: line still at its cap) changes no payout.
+		$changed = array();
+		$result  = Db::transaction(
+			static function () use ( $wpdb, $refund, $by_item, $lines, &$changed ) {
+				$changed = array(); // Again on a retried transaction.
+				$ids     = array();
 				$t   = Db::table( 'commissions' );
 				foreach ( $lines as $item_id => $refunded_net ) {
 					// Lock the original commission so parallel refunds/chargebacks are serialized.
@@ -1172,7 +1176,8 @@ final class Ledger {
 					$amount   = Calculator::refund_adjustment( (int) $parent->amount_minor + $inc['amount'], $eff_base, $adjusted, $refunded_net, $refund['full'], $refunded, $kept );
 					$part     = $refund['full'] ? max( 0, $eff_base - $refunded ) : min( abs( (int) $refunded_net ), max( 0, $eff_base - $refunded ) );
 					// A refund that leaves a capped line at the cap deducts nothing, but its base is
-					// still booked (row with 0): later refunds, increases and edits count from it.
+					// still booked (row with 0): later refunds, increases and edits count from it. Such a
+					// row flags no payout and is never part of one (AU-03, PayoutService::payable_sql()).
 					if ( 0 === $amount && ( null === $kept || $part <= 0 || (int) $parent->amount_minor + $inc['amount'] + $adjusted <= 0 ) ) {
 						continue;
 					}
@@ -1211,6 +1216,9 @@ final class Ledger {
 					}
 					$aid   = (int) $wpdb->insert_id;
 					$ids[] = $aid;
+					if ( 0 !== $amount ) {
+						$changed[ (int) $parent->id ] = true;
+					}
 					if ( 'approved' === $status && 0 !== $amount ) {
 						// Correction of an approved/paid commission: payable balance changes immediately.
 						Balance::post( (int) $parent->affiliate_id, $parent->currency, 'approved', $amount, $aid, 0, $refund['type'] );
@@ -1233,13 +1241,14 @@ final class Ledger {
 		if ( $result['adjustment_ids'] ) {
 			// Inside an outer transaction (reassign()) only once it is committed.
 			Db::after_commit(
-				static function () use ( $originals, $refund, $result ) {
+				static function () use ( $originals, $refund, $result, $changed ) {
 					// A correction of a commission that sits in a payout not sent to the bank yet: the
 					// payout would pay too much now and offset it only later (clawback). Flag it so the
-					// operator can rebuild the payout before exporting it.
+					// operator can rebuild the payout before exporting it. Only for commissions this
+					// event changed by an amount (AU-03).
 					$warned = array();
 					foreach ( $originals as $o ) {
-						if ( (int) $o->payout_id ) {
+						if ( (int) $o->payout_id && isset( $changed[ (int) $o->id ] ) ) {
 							\WPAffiliateCaptain\Payouts\PayoutService::flag_clawback( (int) $o->payout_id, $refund['source'] . ' #' . $refund['order_id'] );
 							if ( ! isset( $warned[ (int) $o->payout_id ] ) ) {
 								$warned[ (int) $o->payout_id ] = true;

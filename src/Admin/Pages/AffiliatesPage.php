@@ -969,7 +969,8 @@ final class AffiliatesPage {
 			echo ' <a href="' . esc_url( Admin::url( 'wpac-affiliates', array( 'action' => 'edit', 'id' => $recruiter ) ) ) . '">' . esc_html__( 'Open recruiting partner', 'affiliate-captain' ) . '</a>';
 		}
 		/* translators: %d: number of partners */
-		echo '<p class="description" id="wpac-referred_by-desc">' . esc_html__( 'The partner whose referral link this partner registered through. Stored for add-ons (e.g. sub-affiliate programs); the free plugin pays no commission for it.', 'affiliate-captain' ) . ( $recruits ? ' ' . esc_html( sprintf( _n( 'This partner recruited %d partner.', 'This partner recruited %d partners.', (int) $recruits, 'affiliate-captain' ), (int) $recruits ) ) : '' ) . '</p></td></tr>';
+		$recruited = _n( 'This partner recruited %d partner.', 'This partner recruited %d partners.', (int) $recruits, 'affiliate-captain' );
+		echo '<p class="description" id="wpac-referred_by-desc">' . esc_html__( 'The partner whose referral link this partner registered through. Stored for add-ons (e.g. sub-affiliate programs); the free plugin pays no commission for it.', 'affiliate-captain' ) . ( $recruits ? ' ' . esc_html( sprintf( $recruited, (int) $recruits ) ) : '' ) . '</p></td></tr>';
 		echo '<tr><th><label for="wpac-landing_page_id">' . esc_html__( 'Landing page', 'affiliate-captain' ) . '</label></th><td>';
 		$pages = (string) wp_dropdown_pages(
 			array(
@@ -1466,11 +1467,21 @@ final class AffiliatesPage {
 			$bal = \WPAffiliateCaptain\Commissions\Balance::get( $id, $cur );
 			/* translators: 1: currency, 2: balance */
 			echo '<h3>' . esc_html( sprintf( __( 'Account %1$s – balance %2$s', 'affiliate-captain' ), $cur, Money::format( $bal, $cur ) ) ) . '</h3>';
-			// Minimum payout of the partner's program, only when it differs from the general value (wpac_setting).
-			$own_min = \WPAffiliateCaptain\Core\Fx::min_payout( $cur, $id );
+			// Minimum payout of the partner's program or payment method, only when it differs from the
+			// general value (wpac_setting, SET-AC-19a).
+			$own_info = \WPAffiliateCaptain\Core\Fx::min_payout_info( $cur, array( 'affiliate_id' => $id ) );
+			$own_min  = $own_info['minor'];
 			if ( null !== $own_min && \WPAffiliateCaptain\Core\Fx::min_payout( $cur ) !== $own_min ) {
-				/* translators: %s: amount */
-				echo '<p class="description wpac-partner-min-payout">' . esc_html( sprintf( __( 'Minimum payout for this partner (partner program): %s', 'affiliate-captain' ), \WPAffiliateCaptain\Admin\Pages\PayoutsPage::min_text( $cur, $id ) ) ) . '</p>';
+				$own_text = \WPAffiliateCaptain\Admin\Pages\PayoutsPage::min_text( $cur, $id );
+				// AU-06: a minimum of the payment method is not one of the partner program (min_text() names its source).
+				if ( 'method' === $own_info['source'] ) {
+					/* translators: %s: amount with its source, e.g. "€100.00 (minimum of the payment method)" */
+					$own_line = sprintf( __( 'Minimum payout for this partner: %s', 'affiliate-captain' ), $own_text );
+				} else {
+					/* translators: %s: amount */
+					$own_line = sprintf( __( 'Minimum payout for this partner (partner program): %s', 'affiliate-captain' ), $own_text );
+				}
+				echo '<p class="description wpac-partner-min-payout">' . esc_html( $own_line ) . '</p>';
 			}
 			// The balance is net; refunds of commissions paid out with VAT also take that VAT back.
 			$gross = \WPAffiliateCaptain\Commissions\Dunning::open( $id, $cur );

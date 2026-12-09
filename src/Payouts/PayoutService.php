@@ -50,7 +50,10 @@ final class PayoutService {
 	 * - booked up to the period end – corrections (refund/chargeback) are always
 	 *   included together with their original commission, even if booked later,
 	 *   so a chargeback after the cut-off is never left behind;
-	 * - original commissions with corrections still in hold/review are held back.
+	 * - original commissions with corrections still in hold/review are held back;
+	 * - corrections of 0 (P2-13: a refund that leaves a capped line at its cap books only its
+	 *   base) are never part of a payout: they change no amount and would show up as a
+	 *   "correction 0.00" on the credit note and the e-invoice (AU-03).
 	 *
 	 * @param string $currency     Currency.
 	 * @param string $end          Period end (Y-m-d H:i:s).
@@ -63,7 +66,8 @@ final class PayoutService {
 			WHERE c.status = 'approved' AND c.payout_id = 0 AND c.currency = %s
 			AND ( c.created_at <= %s OR ( c.parent_id > 0 AND p.created_at <= %s ) )
 			AND NOT EXISTS ( SELECT 1 FROM {$t} ch WHERE ch.parent_id = c.id AND ch.status IN ('pending','review') )
-			AND ( c.parent_id = 0 OR p.status IN ('approved','paid') )";
+			AND ( c.parent_id = 0 OR p.status IN ('approved','paid') )
+			AND ( c.parent_id = 0 OR c.amount_minor <> 0 )";
 		$params = array( $currency, $end, $end );
 		if ( $affiliate_id ) {
 			$sql     .= ' AND c.affiliate_id = %d';
@@ -314,7 +318,8 @@ final class PayoutService {
 	 *
 	 * @param string $period_end Y-m-d.
 	 * @param string $currency   Currency.
-	 * @return array List of [ affiliate, total_minor, count, eligible, reason ].
+	 * @return array List of [ affiliate, total_minor, count, eligible, reason, code, pay_minor,
+	 *               capped, min_minor ] (min_minor: minimum payout of the partner, null = no rate).
 	 */
 	public static function preview( $period_end, $currency ) {
 		global $wpdb;
@@ -322,21 +327,40 @@ final class PayoutService {
 		// $from is built by payable_sql() from constants; its values are placeholders in $params.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT c.affiliate_id, SUM(c.amount_minor) total, COUNT(*) c {$from} GROUP BY c.affiliate_id ORDER BY total DESC", $params ) );
+		// One query each for all partners and all profiles instead of one per row (AU-12): the
+		// minimum of the payment method and the payout details need the profile.
+		AffiliateRepository::find_many( wp_list_pluck( $rows, 'affiliate_id' ) );
+		// The profiles stay loaded for the VAT treatment and the withholding of each row too.
+		$preloaded = ProfileRepository::preload( array_map( 'intval', wp_list_pluck( $rows, 'affiliate_id' ) ) );
+		try {
+			return self::preview_rows( $rows, $currency, $period_end );
+		} finally {
+			ProfileRepository::release( $preloaded );
+		}
+	}
+
+	/**
+	 * Rows of preview() (profiles loaded by the caller).
+	 *
+	 * @param array  $rows       Balances per partner (affiliate_id, total, c).
+	 * @param string $currency   Currency.
+	 * @param string $period_end Y-m-d.
+	 * @return array See preview().
+	 */
+	private static function preview_rows( array $rows, $currency, $period_end ) {
 		$operator = self::operator_missing();
 		$out      = array();
-		// One query for all partners instead of one per row; profiles are only loaded for
-		// partners above the minimum (the others are carried forward anyway).
-		AffiliateRepository::find_many( wp_list_pluck( $rows, 'affiliate_id' ) );
-		$open = self::open_payout_partners( $currency );
+		$open     = self::open_payout_partners( $currency );
 		foreach ( $rows as $r ) {
-			$aff    = AffiliateRepository::find( (int) $r->affiliate_id );
-			$min    = \WPAffiliateCaptain\Core\Fx::min_payout( $currency, (int) $r->affiliate_id ); // Per program (wpac_setting).
-			$max    = \WPAffiliateCaptain\Core\Fx::max_payout( $currency, (int) $r->affiliate_id );
-			$total  = (int) $r->total;
-			$reason = '';
-			$code   = '';
-			$pay    = 0;
-			$gross  = 0;
+			$aff     = AffiliateRepository::find( (int) $r->affiliate_id );
+			$profile = ProfileRepository::get( (int) $r->affiliate_id );
+			$min     = \WPAffiliateCaptain\Core\Fx::min_payout( $currency, (int) $r->affiliate_id, ProfileRepository::method( $profile ) ); // Per program (wpac_setting) and payment method.
+			$max     = \WPAffiliateCaptain\Core\Fx::max_payout( $currency, (int) $r->affiliate_id );
+			$total   = (int) $r->total;
+			$reason  = '';
+			$code    = '';
+			$pay     = 0;
+			$gross   = 0;
 			if ( ! $aff ) {
 				$reason = __( 'Affiliate not found', 'affiliate-captain' );
 				$code   = 'not_found';
@@ -374,7 +398,7 @@ final class PayoutService {
 					$reason = self::above_maximum_text();
 					$code   = 'above_maximum';
 				} else {
-					$reason = self::blocked_reason( (int) $r->affiliate_id, ProfileRepository::get( (int) $r->affiliate_id ), $code );
+					$reason = self::blocked_reason( (int) $r->affiliate_id, $profile, $code );
 				}
 			}
 			$out[] = array(
@@ -387,6 +411,8 @@ final class PayoutService {
 				// Gross amount the payout pays and whether the maximum payout holds back the rest (SET-AC-19).
 				'pay_minor'   => (int) $pay,
 				'capped'      => $pay > 0 && $pay < $gross,
+				// Minimum payout of the partner (null = no rate), e.g. for Admin::blocked_payouts() (AU-12).
+				'min_minor'   => null === $min ? null : (int) $min,
 			);
 		}
 		return $out;
@@ -1317,7 +1343,8 @@ final class PayoutService {
 	private static function has_open( $affiliate_id, $currency ) {
 		global $wpdb;
 		$t = Db::table( 'commissions' );
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE affiliate_id = %d AND currency = %s AND status = 'approved' AND payout_id = 0 LIMIT 1", (int) $affiliate_id, $currency ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Corrections of 0 are never part of a payout (payable_sql(), AU-03).
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE affiliate_id = %d AND currency = %s AND status = 'approved' AND payout_id = 0 AND ( parent_id = 0 OR amount_minor <> 0 ) LIMIT 1", (int) $affiliate_id, $currency ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -2253,7 +2280,7 @@ final class PayoutService {
 		$id       = (int) $id;
 		$provider = strtolower( (string) $provider );
 		if ( ! preg_match( '/^[a-z0-9_-]{2,20}$/', $provider ) ) {
-			return new \WP_Error( 'wpac_provider', 'Invalid provider key.' );
+			return new \WP_Error( 'wpac_provider', __( 'Invalid provider key.', 'affiliate-captain' ) );
 		}
 		$missing = self::statement_missing( $id );
 		if ( $missing ) {
@@ -2302,7 +2329,7 @@ final class PayoutService {
 		$id    = (int) $id;
 		$claim = (string) $claim;
 		if ( 0 !== strpos( $claim, self::CLAIM_PREFIX ) ) {
-			return new \WP_Error( 'wpac_claim', 'Not a claim reference.' );
+			return new \WP_Error( 'wpac_claim', __( 'Not a claim reference.', 'affiliate-captain' ) );
 		}
 		$t = Db::table( 'payouts' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared

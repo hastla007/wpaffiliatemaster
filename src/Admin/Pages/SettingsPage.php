@@ -955,6 +955,8 @@ final class SettingsPage {
 		self::exchange_rate_row( '__N__', array( 'currency' => '', 'rate' => '', 'min' => '' ), ' aria-describedby="wpac-desc-exchange_rates"', '' );
 		echo '</template>';
 		echo '<p><button type="button" class="button" data-wpac-row-add hidden>' . esc_html__( 'Add currency', 'affiliate-captain' ) . '</button></p>';
+		// Announces a removed row to screen readers (the focus moves to the neighbouring row, AU-15).
+		echo '<p class="screen-reader-text" aria-live="polite" data-wpac-row-status data-wpac-removed="' . esc_attr__( 'Row removed.', 'affiliate-captain' ) . '"></p>';
 		echo $rate_err[1] . $min_err[1]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- error_parts() escapes.
 		/* translators: %s: program currency */
 		echo '<p class="description" id="wpac-desc-exchange_rates">' . esc_html( sprintf( __( '1 unit of the currency = x %s. Commissions and payouts are never converted; rates are only used for reports and the minimum payout of other currencies. Remove a row by emptying it.', 'affiliate-captain' ), $currency ) ) . ' ' . esc_html( SettingsSchema::help( 'min_payout_currency' ) ) . '</p>';
@@ -980,7 +982,12 @@ final class SettingsPage {
 		echo '<td><input type="text" name="' . esc_attr( $name . '[currency]' ) . '" value="' . esc_attr( $row['currency'] ) . '" class="small-text code" maxlength="3" size="4" pattern="[A-Za-z]{3}" placeholder="USD" aria-label="' . esc_attr__( 'Currency', 'affiliate-captain' ) . '"></td>';
 		echo '<td><input type="text" name="' . esc_attr( $name . '[rate]' ) . '" value="' . esc_attr( $row['rate'] ) . '" class="regular-text code" inputmode="decimal" placeholder="0.92" aria-label="' . esc_attr__( 'Exchange rate', 'affiliate-captain' ) . '"' . $rate_att . '></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- error_parts() escapes.
 		echo '<td><input type="text" name="' . esc_attr( $name . '[min]' ) . '" value="' . esc_attr( $row['min'] ) . '" class="small-text" inputmode="decimal" aria-label="' . esc_attr( SettingsSchema::label( 'min_payout_currency' ) ) . '"' . $min_att . '></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- error_parts() escapes.
-		echo '<td><button type="button" class="button-link wpac-fx-remove" data-wpac-row-remove hidden>' . esc_html__( 'Remove', 'affiliate-captain' ) . '</button></td>';
+		/* translators: %s: currency code, e.g. USD */
+		$named = __( 'Remove currency %s', 'affiliate-captain' );
+		$empty = __( 'Remove empty row', 'affiliate-captain' );
+		$label = '' !== (string) $row['currency'] ? sprintf( $named, strtoupper( (string) $row['currency'] ) ) : $empty;
+		// Each button names its currency (WCAG 2.4.6); admin.js updates the name while the code is typed.
+		echo '<td><button type="button" class="button-link wpac-fx-remove" data-wpac-row-remove data-wpac-label="' . esc_attr( $named ) . '" data-wpac-label-empty="' . esc_attr( $empty ) . '" aria-label="' . esc_attr( $label ) . '" hidden>' . esc_html__( 'Remove', 'affiliate-captain' ) . '</button></td>';
 		echo '</tr>';
 	}
 

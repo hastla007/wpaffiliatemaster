@@ -1180,8 +1180,10 @@ final class Statement {
 			if ( ! $p || '' !== (string) $p->statement_file || $p->statement_deleted_at || ( 'cancelled' === (string) $p->status && '' === (string) $p->storno_number ) ) {
 				return false;
 			}
-			$bytes = self::build( $p );
-			$name  = sanitize_file_name( $p->number . '-' . wp_generate_password( 16, false ) . '.pdf' );
+			EInvoice::forget_fresh();
+			$bytes  = self::build( $p );
+			$frozen = EInvoice::take_fresh( (string) $p->profile_snapshot, 'credit_note' );
+			$name   = sanitize_file_name( $p->number . '-' . wp_generate_password( 16, false ) . '.pdf' );
 			$store = self::store();
 			if ( ! $store->put( $name, $bytes ) ) {
 				// Number and data stay with the payout: the hourly cron writes it again (growing pauses).
@@ -1190,9 +1192,12 @@ final class Statement {
 				self::backoff( (int) $payout_id );
 				return false;
 			}
-			// Only if still without a file (compare-and-set).
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-			$done = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . Db::table( 'payouts' ) . " SET statement_file = %s, statement_hash = %s WHERE id = %d AND statement_file = '' AND statement_deleted_at IS NULL AND ( status <> 'cancelled' OR storno_number <> '' )", $name, hash( 'sha256', $bytes ), (int) $payout_id ) );
+			// Only if still without a file (compare-and-set). The embedded e-invoice is frozen with the
+			// document (AU-01).
+			$set    = null === $frozen ? '' : ', profile_snapshot = %s';
+			$params = null === $frozen ? array( $name, hash( 'sha256', $bytes ), (int) $payout_id ) : array( $name, hash( 'sha256', $bytes ), $frozen, (int) $payout_id );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders and $params built together above.
+			$done = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . Db::table( 'payouts' ) . " SET statement_file = %s, statement_hash = %s{$set} WHERE id = %d AND statement_file = '' AND statement_deleted_at IS NULL AND ( status <> 'cancelled' OR storno_number <> '' )", $params ) );
 			if ( 1 !== $done ) {
 				$store->delete( $name );
 				return false;
@@ -1390,7 +1395,12 @@ final class Statement {
 		}
 		$bytes = self::read_document( (string) $p->statement_file );
 		if ( null !== $bytes ) {
-			return hash_equals( (string) $p->statement_hash, hash( 'sha256', $bytes ) ) ? $bytes : false;
+			if ( ! hash_equals( (string) $p->statement_hash, hash( 'sha256', $bytes ) ) ) {
+				return false;
+			}
+			// Issued with ZUGFeRD / Factur-X before AU-01: freeze the embedded XML from the original.
+			EInvoice::freeze_legacy( 'payouts', $orig, $storno ? 'cancellation' : 'credit_note', $bytes );
+			return $bytes;
 		}
 		$bytes = self::build( $orig, $storno );
 		if ( hash_equals( (string) $p->statement_hash, hash( 'sha256', $bytes ) ) ) {
@@ -1674,8 +1684,10 @@ final class Statement {
 			if ( ! $p || '' === (string) $p->storno_number || '' !== (string) $p->storno_file || $p->statement_deleted_at ) {
 				return false;
 			}
-			$bytes = self::build( $p, true );
-			$name  = sanitize_file_name( $p->storno_number . '-' . wp_generate_password( 16, false ) . '.pdf' );
+			EInvoice::forget_fresh();
+			$bytes  = self::build( $p, true );
+			$frozen = EInvoice::take_fresh( (string) $p->profile_snapshot, 'cancellation' );
+			$name   = sanitize_file_name( $p->storno_number . '-' . wp_generate_password( 16, false ) . '.pdf' );
 			$store = self::store();
 			if ( ! $store->put( $name, $bytes ) ) {
 				Audit::log( 'statement.storno_write_failed', 'payout', (int) $payout_id );
@@ -1683,9 +1695,13 @@ final class Statement {
 				self::backoff( (int) $payout_id, self::STORNO_RETRY_OPTION );
 				return false;
 			}
-			// Only if still without a file (compare-and-set).
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-			$done = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . Db::table( 'payouts' ) . " SET storno_file = %s, storno_hash = %s WHERE id = %d AND storno_file = '' AND statement_deleted_at IS NULL", $name, hash( 'sha256', $bytes ), (int) $payout_id ) );
+			// Only if still without a file (compare-and-set); the embedded e-invoice is frozen (AU-01),
+			// only if the snapshot is still the one read (it also holds the credit note's XML).
+			$set    = null === $frozen ? '' : ', profile_snapshot = %s';
+			$where  = null === $frozen ? '' : ' AND profile_snapshot = %s';
+			$params = null === $frozen ? array( $name, hash( 'sha256', $bytes ), (int) $payout_id ) : array( $name, hash( 'sha256', $bytes ), $frozen, (int) $payout_id, (string) $p->profile_snapshot );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Placeholders and $params built together above.
+			$done = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . Db::table( 'payouts' ) . " SET storno_file = %s, storno_hash = %s{$set} WHERE id = %d AND storno_file = '' AND statement_deleted_at IS NULL{$where}", $params ) );
 			if ( 1 !== $done ) {
 				$store->delete( $name );
 				return false;

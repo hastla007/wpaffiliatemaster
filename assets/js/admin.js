@@ -302,9 +302,38 @@ document.addEventListener( 'DOMContentLoaded', function () {
 		} else if ( remove ) {
 			var tr = remove.closest( 'tr' );
 			if ( tr && tr.parentNode ) {
+				// Keep the focus in the table (WCAG 2.4.3): the remove button of the next row, else of
+				// the previous row, else "Add currency"; a live region announces the removal (AU-15).
+				var td = tr.parentNode.closest( 'td' );
+				var next = tr.nextElementSibling || tr.previousElementSibling;
+				var target = next ? next.querySelector( '[data-wpac-row-remove]' ) : null;
+				if ( ! target && td ) {
+					target = td.querySelector( '[data-wpac-row-add]' );
+				}
 				tr.parentNode.removeChild( tr );
+				if ( target ) {
+					target.focus();
+				}
+				var status = td ? td.querySelector( '[data-wpac-row-status]' ) : null;
+				if ( status ) {
+					status.textContent = '';
+					window.setTimeout( function () {
+						status.textContent = status.getAttribute( 'data-wpac-removed' ) || '';
+					}, 100 );
+				}
 			}
 		}
+	} );
+	// The remove button names the currency of its row while the code is typed (WCAG 2.4.6).
+	document.addEventListener( 'input', function ( e ) {
+		var tr = e.target.closest ? e.target.closest( '[data-wpac-rows] tr' ) : null;
+		var input = tr ? tr.querySelector( 'input' ) : null;
+		var b = tr ? tr.querySelector( '[data-wpac-row-remove][data-wpac-label]' ) : null;
+		if ( ! b || e.target !== input ) {
+			return;
+		}
+		var code = input.value.trim().toUpperCase();
+		b.setAttribute( 'aria-label', code ? b.getAttribute( 'data-wpac-label' ).split( '%s' ).join( code ) : b.getAttribute( 'data-wpac-label-empty' ) || '' );
 	} );
 } )();
 

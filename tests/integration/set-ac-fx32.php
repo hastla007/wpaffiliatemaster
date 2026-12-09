@@ -128,6 +128,88 @@ check(
 	array( isset( $fx32_oe['einvoice_pdf'] ), isset( $fx32_oe['einvoice_email'] ), substr( (string) Statement::build( $fx32_pe ), 0, 8 ), false !== strpos( (string) Statement::build( $fx32_pe ), '/EmbeddedFile' ), isset( $fx32_of['einvoice_pdf'] ), substr( (string) Statement::build( $fx32_pf ), 0, 8 ), false !== strpos( (string) Statement::build( $fx32_pf ), '/EmbeddedFile' ) )
 );
 
+/* 6. AU-01: the embedded XML is frozen with the document – the partner's e-mail or a filter
+ * changing later does not change a rebuild; documents issued before keep being rebuilt and freeze
+ * their XML from the original file. ------------------------------------------------------------ */
+$fx32_set( array( 'einvoice_pdf' => 'facturx', 'self_billing' => 1, 'einvoice_buyer_reference' => '' ) );
+$fx32_lose = static function ( $file ) {
+	@unlink( Statement::path( (string) $file ) );
+	return ! file_exists( Statement::path( (string) $file ) );
+};
+$fx32_mail = static function ( $aff, $email ) use ( $wpdb ) {
+	$wpdb->update( t( 'affiliates' ), array( 'email' => $email ), array( 'id' => (int) $aff ) );
+	AffiliateRepository::clear_cache( (int) $aff );
+};
+$fx32_snap = static function ( $row ) {
+	$s = json_decode( (string) $row->profile_snapshot, true );
+	return is_array( $s ) ? $s : array();
+};
+add_filter( 'wpac_einvoice_data', $fx32_phone );
+$fx32_g  = $fx32_partner( 'frozen' );
+$fx32_earn( $fx32_g, 'fx32-6', 70000 );
+$fx32_pg = PayoutService::find( PayoutService::create_for_affiliate( $fx32_g, gmdate( 'Y-m-d' ), 'EUR' ) );
+remove_filter( 'wpac_einvoice_data', $fx32_phone );
+$fx32_gb = Statement::stored_bytes( $fx32_pg );
+$fx32_gr = $fx32_read( $fx32_gb );
+$fx32_mail( $fx32_g, 'fx-neu@example.de' );
+add_filter( 'wpac_einvoice_xml', $fx32_xmlf = static function ( $xml ) {
+	return str_replace( '</rsm:CrossIndustryInvoice>', '<!-- changed --></rsm:CrossIndustryInvoice>', (string) $xml );
+} );
+$fx32_lost = $fx32_lose( $fx32_pg->statement_file );
+$fx32_gn   = Statement::stored_bytes( PayoutService::find( (int) $fx32_pg->id ) );
+check(
+	'AU-01 credit note: XML frozen with the document (XRechnung, seller e-mail of issue time); after e-mail change, filter removed and another added, a lost file is rebuilt as the original',
+	array( true, 'XRECHNUNG', true, true, true, true, true, 'restored' ),
+	array( isset( $fx32_snap( $fx32_pg )['einvoice_xml_credit_note'] ), $fx32_gr['level'], false !== strpos( $fx32_gr['xml'], 'fx-frozen@example.de' ), EInvoice::frozen( $fx32_pg, 'credit_note' ) === $fx32_gr['xml'], $fx32_lost, is_string( $fx32_gn ) && $fx32_gn === $fx32_gb, EInvoice::payout_xml( PayoutService::find( (int) $fx32_pg->id ) ) === $fx32_gr['xml'], (string) $wpdb->get_var( $wpdb->prepare( 'SELECT action FROM ' . t( 'audit' ) . " WHERE object_type = 'payout' AND object_id = %d AND action LIKE 'statement.%%' ORDER BY id DESC LIMIT 1", (int) $fx32_pg->id ) ) === 'statement.restored' ? 'restored' : 'duplicate' )
+);
+remove_filter( 'wpac_einvoice_xml', $fx32_xmlf );
+
+// Cancellation and correction credit note freeze their own XML; the correction does not copy the
+// credit note's.
+$fx32_so2 = PayoutService::find( $fx32_ps );
+PayoutService::mark_paid( (int) $fx32_pg->id );
+$fx32_k2  = Corrections::create( (int) $fx32_pg->id, 50000, 'Satz 12 %', 'fx32-k6', (int) $fx32_pg->net_minor );
+$fx32_kg2 = Corrections::find( is_wp_error( $fx32_k2 ) ? 0 : (int) $fx32_k2 );
+$fx32_mail( $fx32_d, 'fx-storno-neu@example.de' );
+check(
+	'AU-01 cancellation (issued while the phone filter was active) and correction: own frozen XML, rebuilt identically after the filter was removed and the e-mail changed',
+	array( true, true, true, false, true ),
+	array(
+		isset( $fx32_snap( $fx32_so2 )['einvoice_xml_cancellation'] ),
+		hash_equals( (string) $fx32_so2->storno_hash, hash( 'sha256', Statement::build( $fx32_so2, true ) ) ),
+		$fx32_kg2 && isset( $fx32_snap( $fx32_kg2 )['einvoice_xml_correction'] ),
+		$fx32_kg2 && isset( $fx32_snap( $fx32_kg2 )['einvoice_xml_credit_note'] ),
+		$fx32_kg2 && hash_equals( (string) $fx32_kg2->hash, hash( 'sha256', Corrections::build( Corrections::find( (int) $fx32_k2 ) ) ) ),
+	)
+);
+
+// Issued before AU-01 (no frozen XML): still rebuilt byte for byte from the stored data; reading
+// the original freezes its embedded XML, and from then on an e-mail change no longer matters.
+$fx32_h  = $fx32_partner( 'legacy' );
+$fx32_earn( $fx32_h, 'fx32-7', 60000 );
+$fx32_ph = PayoutService::find( PayoutService::create_for_affiliate( $fx32_h, gmdate( 'Y-m-d' ), 'EUR' ) );
+$fx32_hs = $fx32_snap( $fx32_ph );
+unset( $fx32_hs['einvoice_xml_credit_note'] );
+$wpdb->update( t( 'payouts' ), array( 'profile_snapshot' => wp_json_encode( $fx32_hs ) ), array( 'id' => (int) $fx32_ph->id ) );
+$fx32_ph = PayoutService::find( (int) $fx32_ph->id );
+$fx32_hb = Statement::build( $fx32_ph );
+$fx32_hx = $fx32_read( $fx32_hb )['xml'];
+$fx32_h1 = array( null === EInvoice::frozen( $fx32_ph, 'credit_note' ), hash_equals( (string) $fx32_ph->statement_hash, hash( 'sha256', $fx32_hb ) ) );
+$fx32_hr = Statement::stored_bytes( $fx32_ph ); // Original read from the store: XML frozen.
+$fx32_ph = PayoutService::find( (int) $fx32_ph->id );
+$fx32_mail( $fx32_h, 'deleted-' . $fx32_h . '@invalid' );
+$fx32_lose( $fx32_ph->statement_file );
+check(
+	'AU-01 legacy document: rebuilt identically without frozen XML; reading the original freezes the embedded XML; after the e-mail was erased the lost file is rebuilt as the original',
+	array( true, true, true, true, true ),
+	array( $fx32_h1[0], $fx32_h1[1], $fx32_hr === $fx32_hb, EInvoice::frozen( $fx32_ph, 'credit_note' ) === $fx32_hx, Statement::stored_bytes( $fx32_ph ) === $fx32_hb )
+);
+check(
+	'AU-01 from_pdf(): embedded XML of a written PDF; none for a tampered checksum or a PDF without embedded file',
+	array( true, null, null ),
+	array( EInvoice::from_pdf( $fx32_hb ) === $fx32_hx, EInvoice::from_pdf( preg_replace( '#/CheckSum <[0-9a-f]{32}>#', '/CheckSum <' . str_repeat( '0', 32 ) . '>', $fx32_hb ) ), EInvoice::from_pdf( (string) Statement::build( $fx32_pe ) ) )
+);
+
 /* 5. Settings register: choice with two options, default separate, legal. ------------------- */
 $fx32_field = WPAffiliateCaptain\Core\SettingsSchema::field( 'einvoice_pdf' );
 check( 'SET-AC-32 setting einvoice_pdf in the register', array( 'choice', 'separate', array( 'separate', 'facturx' ), true ), array( $fx32_field['type'], $fx32_field['default'], $fx32_field['options'], ! empty( $fx32_field['legal'] ) ) );

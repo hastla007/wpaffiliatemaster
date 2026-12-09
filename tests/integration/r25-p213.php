@@ -192,6 +192,71 @@ check( 'P213-83 CHF: the rest refunded ends at 0', 0, $p213_sum( 'x1' ) );
 update_option( 'wpac_settings', $p213_settings );
 Settings::flush_cache();
 
+/* AU-03: a row with 0 changes no payout – no clawback flag, no warning "charged twice", and it
+ * is never part of a payout (credit note, e-invoice). ------------------------------------------ */
+$p213_keep = (array) get_option( 'wpac_settings' );
+update_option( 'wpac_settings', array_merge( $p213_keep, array( 'min_payout_minor' => 1000, 'self_billing' => 1, 'vat_rate' => '19', 'operator_country' => 'DE', 'terminated_open' => 'pay', 'vies_check' => 0, 'maintenance_mode' => 0, 'einvoice_mail' => 'off' ) ) );
+Settings::flush_cache();
+$p213_z = $p213_partner( 'zero', array( 'rate_type' => 'percent', 'rate' => '10', 'max_amount' => '50' ) );
+WPAffiliateCaptain\Payouts\ProfileRepository::save( $p213_z, array( 'tax_status' => 'business', 'vat_id' => 'DE123456780', 'legal_name' => 'P213 zero', 'address' => "Kai 5\n24103 Kiel", 'country' => 'DE', 'account_holder' => 'P213 zero', 'iban' => 'DE89370400440532013000' ) );
+$wpdb->query( 'UPDATE ' . Db::table( 'payout_profiles' ) . " SET updated_at = '2020-01-01 00:00:00' WHERE affiliate_id = " . (int) $p213_z );
+$p213_approve = static function ( $order ) use ( $wpdb, $p213_ct ) {
+	// Released at once (fraud checks of earlier tests may put the sale under review).
+	$wpdb->query( $wpdb->prepare( "UPDATE {$p213_ct} SET status = 'pending', hold_until = '2000-01-01 00:00:00' WHERE source = 'test' AND source_order_id = %s AND status IN ('pending','review')", 'p213-' . $order ) );
+	foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$p213_ct} WHERE source = 'test' AND source_order_id = %s AND status = 'pending' ORDER BY id ASC", 'p213-' . $order ) ) as $id ) {
+		Ledger::transition( (int) $id, 'approved' );
+	}
+};
+$p213_flags = static function ( $payout_id ) {
+	$all = WPAffiliateCaptain\Payouts\PayoutService::clawbacks();
+	return isset( $all[ (int) $payout_id ] ) ? $all[ (int) $payout_id ] : array();
+};
+$p213_warned = static function ( $payout_id ) use ( $wpdb ) {
+	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::table( 'audit' ) . " WHERE action = 'payout.refund_after_correction' AND object_type = 'payout' AND object_id = %d", (int) $payout_id ) );
+};
+$p213_sale( $p213_z, 'z1', array( array( 80000 ), array( 30000 ) ) ); // 800 capped at 50, 300 below the cap: 30.
+$p213_approve( 'z1' );
+$p213_zp = (int) WPAffiliateCaptain\Payouts\PayoutService::create_for_affiliate( $p213_z, gmdate( 'Y-m-d' ), 'EUR' );
+$r = $p213_refund( 'z1', 'z1-r1', array( 1 => 10000 ) ); // 700 left: still at the cap → row with 0.
+$p213_z1 = array( $r['status'], $p213_rows( 'z1' ), $p213_flags( $p213_zp ) );
+$p213_refund( 'z1', 'z1-r2', array( 2 => 10000 ) ); // Line below the cap: −10, flagged.
+check(
+	'AU-03 refund that leaves the line at its cap (row with 0): the pending payout is not flagged for rebuilding; a refund with an amount still is',
+	array( true, 'adjusted', array( array( 0, -10000 ) ), array(), array( 'test #p213-z1' ) ),
+	array( $p213_zp > 0, $p213_z1[0], $p213_z1[1], $p213_z1[2], $p213_flags( $p213_zp ) )
+);
+WPAffiliateCaptain\Payouts\PayoutService::mark_paid( $p213_zp );
+$p213_zpo = WPAffiliateCaptain\Payouts\PayoutService::find( $p213_zp );
+$p213_zk  = WPAffiliateCaptain\Payouts\Corrections::create( $p213_zp, (int) $p213_zpo->net_minor - 500, 'AU-03', 'p213-zk', (int) $p213_zpo->net_minor );
+$m = count( $GLOBALS['test_fired'] );
+$p213_refund( 'z1', 'z1-r3', array( 1 => 10000 ) ); // 600 left: still at the cap → row with 0.
+$p213_z3 = array( $p213_warned( $p213_zp ), count( array_filter( array_slice( $GLOBALS['test_fired'], $m ), static function ( $f ) { return 'wpac_refund_after_correction' === $f[0]; } ) ) );
+$p213_refund( 'z1', 'z1-r4', array( 1 => 20000 ) ); // 400 left: 40 → −10, warned.
+check(
+	'AU-03 credit note with a correction credit note: a row with 0 writes no warning "charged twice" (audit, hook for the order note); a refund with an amount still does',
+	array( false, 0, 0, 1 ),
+	array( is_wp_error( $p213_zk ), $p213_z3[0], $p213_z3[1], $p213_warned( $p213_zp ) )
+);
+$p213_sale( $p213_z, 'z2', array( array( 40000 ) ) );
+$p213_approve( 'z2' );
+$p213_zgross = WPAffiliateCaptain\Payouts\PayoutService::payable_gross( $p213_z, 'EUR', gmdate( 'Y-m-d 23:59:59' ) );
+$p213_zn     = (int) WPAffiliateCaptain\Payouts\PayoutService::create_for_affiliate( $p213_z, gmdate( 'Y-m-d' ), 'EUR' );
+$p213_items  = array_map(
+	static function ( $i ) {
+		return array( (string) $i->kind, (int) $i->amount_minor );
+	},
+	$p213_zn ? (array) WPAffiliateCaptain\Payouts\PayoutService::items( $p213_zn ) : array()
+);
+sort( $p213_items );
+$p213_zero = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p213_ct} WHERE source = 'test' AND source_order_id = 'p213-z1' AND amount_minor = 0 AND parent_id > 0 AND payout_id = 0 AND status = 'approved'" ) );
+check(
+	'AU-03 next payout: the two rows with 0 are left out (not on the credit note or e-invoice); the refunds with an amount, the correction credit note and the new sale are in it',
+	array( true, array( array( 'correction', -595 ), array( 'refund', -1000 ), array( 'refund', -1000 ), array( 'sale', 4000 ) ), 2, 1785 ),
+	array( $p213_zn > 0, $p213_items, $p213_zero, $p213_zgross )
+);
+update_option( 'wpac_settings', $p213_keep );
+Settings::flush_cache();
+
 /* WooCommerce: a partial refund of a capped line. -------------------------------------------- */
 $p213_w    = $p213_partner( 'woo', array( 'rate_type' => 'percent', 'rate' => '10', 'max_amount' => '50' ) );
 $p213_wo   = new G3_Order( 87001, array( 1 => new G3_Item( '800.00' ) ), '800.00', array( '_wpac_partner_code' => CodeRepository::main_code( $p213_w ) ) );
