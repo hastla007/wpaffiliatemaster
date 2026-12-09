@@ -401,3 +401,36 @@ if ( ! function_exists( 'wpac_mail_sender' ) ) {
 		return \WPAffiliateCaptain\Affiliates\Notifications::sender( (string) $type, (int) $affiliate_id );
 	}
 }
+
+if ( ! function_exists( 'wpac_referral_param' ) ) {
+	/**
+	 * Name of the partner link parameter (settings: "Link parameter", default "partner"), for
+	 * connectors that build partner links or pass the parameter on.
+	 *
+	 * @since contract 1.14.0
+	 * @return string
+	 */
+	function wpac_referral_param() {
+		return (string) \WPAffiliateCaptain\Core\Settings::get( 'referral_param' );
+	}
+}
+
+if ( ! function_exists( 'wpac_referral_link' ) ) {
+	/**
+	 * Partner link of a code: $url (default: home page) with the link parameter and the code, as
+	 * in the partner area. Other query arguments of $url stay.
+	 *
+	 * @since contract 1.14.0
+	 * @param string $code Partner code.
+	 * @param string $url  Target URL on this site ('' = home page).
+	 * @return string '' when the code is empty.
+	 */
+	function wpac_referral_link( $code, $url = '' ) {
+		$code = trim( (string) $code );
+		if ( '' === $code ) {
+			return '';
+		}
+		$url = '' !== (string) $url ? (string) $url : home_url( '/' );
+		return add_query_arg( wpac_referral_param(), rawurlencode( $code ), $url );
+	}
+}

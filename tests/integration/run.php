@@ -1578,6 +1578,7 @@ require __DIR__ . '/r15-k3.php'; // K3 (R6-CC5): statement storage, local / S3 (
 require __DIR__ . '/r15-l1.php'; // Package L1 (R12-L4/L5: privacy text, sub-ID grouping; before r8-render).
 require __DIR__ . '/r15-l2.php'; // Package L2 (suite integration: dedup across sales sources, no buyer data for partners; before r8-render).
 require __DIR__ . '/r15-l3.php'; // Package L3 (0.15.0): domain actions after COMMIT, also in an outer transaction (before r8-render).
+require __DIR__ . '/aff-cn.php'; // AFF-CN-01/02 (contract 1.14.0): referral parameter functions, sale in wpac_hold_until on a hold restart.
 require __DIR__ . '/r14-mp1.php'; // Feature mp1 (0.15.0, contract 1.5.0): several partner programs, variant A (before r8-render).
 require __DIR__ . '/r14-php1.php'; // PHP-1 / E10: database server minimum, Site Health warning (before r8-render).
 require __DIR__ . '/r14-c16.php'; // Agent c16 (0.16.0): no VALUES() in upserts (MySQL 9.7); remaining program-aware spots (before r8-render).
